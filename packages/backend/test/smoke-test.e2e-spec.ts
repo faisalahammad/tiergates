@@ -156,8 +156,9 @@ describe('ST-03: Seed agent data', () => {
       [agentId],
     );
 
-    // Use a timestamp 60s in the past so period boundary comparisons are safe
-    const past = new Date(Date.now() - 60_000).toISOString().replace('T', ' ').replace('Z', '').slice(0, 19);
+    // 60s ago but never before today, so the row is inside the 'day' limit window.
+    // A Date, not a UTC string: pg writes it in local time, like the proxy's rows.
+    const past = new Date(Math.max(Date.now() - 60_000, new Date().setHours(0, 0, 0, 0)));
 
     await ds.query(
       `INSERT INTO agent_messages (id, tenant_id, agent_id, timestamp, status, model, input_tokens, output_tokens, cache_read_tokens, cache_creation_tokens, agent_name, user_id)
