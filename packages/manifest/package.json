@@ -1,6 +1,6 @@
 {
   "name": "tiergates",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "private": true,
   "description": "Canonical release version for the TierGates Docker image. This package holds no code — the real backend and frontend live in ../backend and ../frontend. See README.md for details."
 }
