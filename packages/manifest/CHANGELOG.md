@@ -1,5 +1,17 @@
 # tiergate
 
+## 1.2.2
+
+### Patch Changes
+
+- 65c6ef1: Request details now name the API key on each attempt, and a rate-limit cooldown message names the custom provider and key instead of showing internal ids.
+- 94db8b6: Discover every Gemini model when connecting with an API key by following the models API pagination
+- c569519: Honor the reasoning effort set by Messages clients when forwarding requests to xAI and DeepSeek Chat Completions.
+- fc21c3c: Honor the reasoning effort set by Messages clients when forwarding requests to MiniMax's Chat Completions API.
+- 38acd7e: Fix the Playground, Free Models and onboarding layouts on phones.
+- 9a21e7a: Remove the "Autofix is inactive" notifications from the dashboard bell.
+- 8e2cd65: Remove the retired `POST /api/v1/waitlist/autofix/claim` and `POST /api/v1/waitlist/pivot/claim` endpoints. Older self-hosted dashboards that still post to them now get a 404.
+
 ## 1.2.1
 
 ### Patch Changes
