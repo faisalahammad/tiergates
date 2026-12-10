@@ -45,6 +45,7 @@ describe('SetupController', () => {
             isMcpEnabled: mockIsMcpEnabled,
             isAutofixAvailable: () => false,
             isSignUpEnabled: mockIsSignUpEnabled,
+            getTimeFormat: () => Promise.resolve('24h'),
           },
         },
       ],
@@ -81,6 +82,7 @@ describe('SetupController', () => {
         mcpEnabled: true,
         autofixAvailable: false,
         signUpEnabled: true,
+        timeFormat: '24h',
       });
     });
 
@@ -97,6 +99,7 @@ describe('SetupController', () => {
         mcpEnabled: true,
         autofixAvailable: false,
         signUpEnabled: true,
+        timeFormat: '24h',
       });
     });
 
@@ -114,6 +117,7 @@ describe('SetupController', () => {
         mcpEnabled: true,
         autofixAvailable: false,
         signUpEnabled: true,
+        timeFormat: '24h',
       });
     });
 
@@ -132,6 +136,7 @@ describe('SetupController', () => {
         mcpEnabled: true,
         autofixAvailable: false,
         signUpEnabled: true,
+        timeFormat: '24h',
       });
     });
 
@@ -150,6 +155,7 @@ describe('SetupController', () => {
         mcpEnabled: true,
         autofixAvailable: false,
         signUpEnabled: true,
+        timeFormat: '24h',
       });
     });
 

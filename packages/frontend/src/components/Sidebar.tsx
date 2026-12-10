@@ -1,9 +1,29 @@
 import { A, useLocation } from '@solidjs/router';
-import { Show, createSignal, createResource, type Component } from 'solid-js';
+import { For, Show, createSignal, createResource, type Component } from 'solid-js';
+import { platformIcon } from 'manifest-shared';
 import { getAdminStatus } from '../services/api/admin.js';
+import { getAgents } from '../services/api/agents.js';
+import { agentPing } from '../services/sse.js';
 import { checkIsSelfHosted, checkMcpEnabled } from '../services/setup-status.js';
 import AddAgentModal from './AddAgentModal.jsx';
 import { uiStyle } from '../services/ui-style.js';
+
+const HARNESSES_OPEN_KEY = 'sidebar_harnesses_open';
+
+interface SidebarHarness {
+  agent_name: string;
+  display_name?: string | null;
+  agent_platform?: string | null;
+  agent_category?: string | null;
+}
+
+function readHarnessesOpen(): boolean {
+  try {
+    return localStorage.getItem(HARNESSES_OPEN_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
 
 interface SidebarProps {
   mobileOpen?: boolean;
@@ -41,6 +61,38 @@ const Sidebar: Component<SidebarProps> = (props) => {
       return { isSuperAdmin: false };
     }
   });
+  const [harnessesOpen, setHarnessesOpen] = createSignal(readHarnessesOpen());
+  const toggleHarnesses = () => {
+    const next = !harnessesOpen();
+    setHarnessesOpen(next);
+    try {
+      localStorage.setItem(HARNESSES_OPEN_KEY, next ? '1' : '0');
+    } catch {
+      // Storage unavailable: the choice lasts for this page load only.
+    }
+  };
+  const [harnesses] = createResource(
+    // `agentPing` starts at 0, which a resource source treats as a real value.
+    () => ({ ping: agentPing() }),
+    async (): Promise<SidebarHarness[]> => {
+      try {
+        const data = (await getAgents()) as { agents?: SidebarHarness[] };
+        return data?.agents ?? [];
+      } catch {
+        // The Harnesses page reports the failure; the nav just stays short.
+        return [];
+      }
+    },
+  );
+  const harnessList = () => harnesses.latest ?? [];
+  const harnessPath = (name: string) => `/harnesses/${encodeURIComponent(name)}`;
+  // With the list open, the open harness is highlighted instead of its parent.
+  const isHarnessesActive = () =>
+    harnessesOpen()
+      ? location.pathname === '/harnesses' ||
+        (isGlobalActive('/harnesses') &&
+          !harnessList().some((h) => isGlobalActive(harnessPath(h.agent_name))))
+      : isGlobalActive('/harnesses');
   const handleNav = () => {
     props.onNavigate?.();
     window.dispatchEvent(new CustomEvent('sidebar-navigate'));
@@ -74,17 +126,42 @@ const Sidebar: Component<SidebarProps> = (props) => {
       >
         Requests
       </A>
-      {/* Harnesses is a plain nav entry to the /harnesses page; the + keeps
-          the one-click create from the nav. */}
+      {/* Harnesses links to the /harnesses page; the chevron lists each harness
+          for direct selection and the + keeps one-click create. */}
       <div class="sidebar__link-row">
         <A
           href="/harnesses"
           class="sidebar__link"
-          classList={{ active: isGlobalActive('/harnesses') }}
-          aria-current={isGlobalActive('/harnesses') ? 'page' : undefined}
+          classList={{ active: isHarnessesActive() }}
+          aria-current={isHarnessesActive() ? 'page' : undefined}
         >
           Harnesses
         </A>
+        <Show when={harnessList().length > 0}>
+          <button
+            type="button"
+            class="sidebar__section-add sidebar__section-toggle"
+            aria-label="Show harness list"
+            aria-expanded={harnessesOpen()}
+            aria-controls="sidebar-harness-list"
+            onClick={toggleHarnesses}
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+        </Show>
         <button
           type="button"
           class="sidebar__section-add"
@@ -104,6 +181,31 @@ const Sidebar: Component<SidebarProps> = (props) => {
           </svg>
         </button>
       </div>
+      <Show when={harnessesOpen() && harnessList().length > 0}>
+        <div id="sidebar-harness-list" class="sidebar__sublist">
+          <For each={harnessList()}>
+            {(harness) => {
+              const href = harnessPath(harness.agent_name);
+              const icon = harness.agent_platform
+                ? platformIcon(harness.agent_platform, harness.agent_category)
+                : undefined;
+              return (
+                <A
+                  href={href}
+                  class="sidebar__link sidebar__link--sub"
+                  classList={{ active: isGlobalActive(href) }}
+                  aria-current={isGlobalActive(href) ? 'page' : undefined}
+                >
+                  <Show when={icon} fallback={<span style="width: 14px; flex-shrink: 0;" />}>
+                    <img src={icon} alt="" width="14" height="14" class="platform-icon" />
+                  </Show>
+                  <span>{harness.display_name || harness.agent_name}</span>
+                </A>
+              );
+            }}
+          </For>
+        </div>
+      </Show>
       <div class="sidebar__section-label">PROVIDERS</div>
       <Show
         when={uiStyle() === 'focus'}

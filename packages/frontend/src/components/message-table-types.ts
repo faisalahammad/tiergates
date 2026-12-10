@@ -45,47 +45,22 @@ export function routingTierLabel(tier: string | null | undefined): string | unde
 }
 
 export type MessageColumnKey =
-  | 'date'
-  | 'message'
-  | 'cost'
-  | 'totalTokens'
-  | 'input'
-  | 'output'
-  | 'model'
-  | 'cache'
-  | 'duration'
-  | 'status'
-  | 'attempts'
-  | 'selfheal'
-  | 'agent';
+  'status' | 'date' | 'agent' | 'model' | 'totalTokens' | 'cache' | 'cost' | 'duration';
 
-// Reading order: identity first (status, when, who, what), THEN the
-// mechanics (attempts, recovery attempts), then payload and usage. The global
-// Requests page inserts the harness column before 'model'.
-export const COMPACT_COLUMNS: MessageColumnKey[] = [
+// Reading order: outcome, when, who, what, then usage. Cross-harness lists
+// insert the harness column after 'model'.
+export const REQUEST_COLUMNS: MessageColumnKey[] = [
   'status',
   'date',
   'model',
-  'attempts',
-  'selfheal',
-  'message',
-  'cost',
   'totalTokens',
   'cache',
+  'cost',
   'duration',
 ];
 
-export const DETAILED_COLUMNS: MessageColumnKey[] = [
-  'status',
-  'date',
-  'model',
-  'attempts',
-  'selfheal',
-  'message',
-  'cost',
-  'totalTokens',
-  'input',
-  'output',
-  'cache',
-  'duration',
-];
+/** `columns` with the harness column, for lists that span every harness. */
+export function withAgentColumn(columns: MessageColumnKey[]): MessageColumnKey[] {
+  const at = columns.indexOf('model') + 1;
+  return [...columns.slice(0, at), 'agent', ...columns.slice(at)];
+}

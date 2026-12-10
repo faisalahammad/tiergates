@@ -1,6 +1,7 @@
 import { Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
+import { CustomProvider } from '../../entities/custom-provider.entity';
 import { AgentMessage } from '../../entities/agent-message.entity';
 import type { CallerAttribution } from '../../routing/proxy/caller-classifier';
 import type { PhoenixExplanation, PhoenixOperation } from '../../routing/autofix/phoenix.types';
@@ -65,12 +66,15 @@ export interface MessageDetailResponse {
     } | null;
     /** The paired row (failed original ↔ successful retry), for the visual link. */
     autofix_sibling: { id: string; role: string | null; status: string } | null;
+    /** Display names for the `custom:<uuid>` ids in this request; deleted ones are absent. */
+    custom_provider_names: Record<string, string>;
     attempts?: Array<{
       id: string;
       model: string | null;
       provider: string | null;
       status: string;
       auth_type: string | null;
+      provider_key_label: string | null;
       error_message: string | null;
       error_origin: string | null;
       error_class: string | null;
@@ -110,6 +114,9 @@ export class MessageDetailsService {
     private readonly requestRepo?: Repository<ManifestRequest>,
     @Optional()
     private readonly recordingStorage?: RequestRecordingStorageService,
+    @Optional()
+    @InjectRepository(CustomProvider)
+    private readonly customProviderRepo?: Repository<CustomProvider>,
   ) {}
 
   async getDetails(messageId: string, tenantId: string | null): Promise<MessageDetailResponse> {
@@ -161,6 +168,11 @@ export class MessageDetailsService {
     const autofix_sibling = message?.autofix_group_id
       ? await this.findAutofixSibling(message.id, message.autofix_group_id, tenantId)
       : null;
+
+    const custom_provider_names = await this.loadCustomProviderNames(
+      message ? [message, ...attempts] : attempts,
+      tenantId,
+    );
 
     const inputTokens = request
       ? attempts.reduce((sum, attempt) => sum + attempt.input_tokens, 0)
@@ -240,6 +252,7 @@ export class MessageDetailsService {
             explanation?: PhoenixExplanation | null;
           } | null) ?? null,
         autofix_sibling,
+        custom_provider_names,
         ...(request
           ? {
               // The drawer renders each attempt's full story (details, error
@@ -251,6 +264,7 @@ export class MessageDetailsService {
                 provider: attempt.provider,
                 status: attempt.status,
                 auth_type: attempt.auth_type,
+                provider_key_label: attempt.provider_key_label,
                 error_message: attempt.error_message,
                 error_origin: attempt.error_origin,
                 error_class: attempt.error_class,
@@ -274,6 +288,25 @@ export class MessageDetailsService {
       },
     };
     return response;
+  }
+
+  private async loadCustomProviderNames(
+    attempts: AgentMessage[],
+    tenantId: string,
+  ): Promise<Record<string, string>> {
+    const ids = new Set<string>();
+    for (const attempt of attempts) {
+      for (const value of [attempt.provider, attempt.model, attempt.fallback_from_model]) {
+        const id = value?.match(/^custom:([^/]+)/)?.[1];
+        if (id) ids.add(id);
+      }
+    }
+    if (!this.customProviderRepo || ids.size === 0) return {};
+    const providers = await this.customProviderRepo.find({
+      where: { id: In([...ids]), tenant_id: tenantId },
+      select: ['id', 'name'],
+    });
+    return Object.fromEntries(providers.map((p) => [`custom:${p.id}`, p.name]));
   }
 
   private async loadAttemptRecordings(

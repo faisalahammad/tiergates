@@ -29,6 +29,7 @@ import type { StartProviderAttempt } from '../proxy-types';
 
 describe('ProxyFallbackService.tryFallbacks — failure chain by status code', () => {
   let service: ProxyFallbackService;
+  let customProviderRepo: jest.Mocked<Repository<CustomProvider>>;
   let providerKeyService: jest.Mocked<ProviderKeyService>;
   let providerClient: jest.Mocked<ProviderClient>;
 
@@ -120,7 +121,7 @@ describe('ProxyFallbackService.tryFallbacks — failure chain by status code', (
       forward: jest.fn(),
     } as unknown as jest.Mocked<ProviderClient>;
 
-    const customProviderRepo = {
+    customProviderRepo = {
       findOne: jest.fn().mockResolvedValue(null),
     } as unknown as jest.Mocked<Repository<CustomProvider>>;
 
@@ -301,6 +302,38 @@ describe('ProxyFallbackService.tryFallbacks — failure chain by status code', (
     expect(second.response.headers.get('retry-after')).toBe('120');
     expect(await second.response.text()).toContain('temporarily cooling down');
     expect(providerClient.forward).toHaveBeenCalledTimes(1);
+  });
+
+  it('names a custom provider and the key in the cooldown message, not the ids', async () => {
+    customProviderRepo.findOne.mockResolvedValue({
+      name: 'Z.ai Free',
+      base_url: 'https://api.example.com/v1',
+    } as CustomProvider);
+    providerClient.forward.mockResolvedValueOnce({
+      response: new Response('rate limit', { status: 429 }),
+      isGoogle: false,
+      isAnthropic: false,
+      isChatGpt: false,
+    });
+    const opts = {
+      provider: 'custom:abc-123',
+      apiKey: 'sk-test',
+      model: 'custom:abc-123/z-ai/glm-5.3:free',
+      body,
+      stream: false,
+      sessionKey: 'sess-1',
+      agentId: 'agent-1',
+      tenantId: 'tenant-1',
+      providerKeyLabel: 'Key 2',
+      authType: 'api_key',
+    };
+
+    await service.tryForwardToProvider(opts);
+    const skipped = await service.tryForwardToProvider(opts);
+
+    const text = await skipped.response.text();
+    expect(text).toContain('Z.ai Free/z-ai/glm-5.3:free (API key \\"Key 2\\")');
+    expect(text).not.toContain('custom:');
   });
 
   it('reserves attempt order for a cooldown before trying the real fallback', async () => {

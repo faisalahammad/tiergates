@@ -3,6 +3,8 @@
  * setup page, and any guards can all ask without spamming the endpoint.
  */
 
+import { setTimeFormat } from './time-format.js';
+
 interface SetupStatusResponse {
   needsSetup: boolean;
   socialProviders?: string[];
@@ -13,6 +15,7 @@ interface SetupStatusResponse {
   mcpEnabled?: boolean;
   autofixAvailable?: boolean;
   signUpEnabled?: boolean;
+  timeFormat?: string;
 }
 
 interface SetupStatusResult {
@@ -48,6 +51,9 @@ async function fetchSetupStatus(): Promise<SetupStatusResult> {
         signUpEnabled: true,
       };
     const data = (await res.json()) as SetupStatusResponse;
+    // The sidebar asks for the status on every dashboard load, so this is where
+    // the install's clock reaches the formatters.
+    setTimeFormat(data.timeFormat === '12h' ? '12h' : '24h');
     return {
       needsSetup: data.needsSetup === true,
       socialProviders: data.socialProviders ?? [],

@@ -1636,6 +1636,21 @@
 }
 
 @media (max-width: 560px) {
+  /* Only the current step keeps its label so all five steps fit. */
+  .welcome__progress .welcome__nav-item:not(.welcome__nav-item--active) .welcome__nav-label {
+    display: none;
+  }
+  /* Skip link drops under the steps so the step row gets the full width. */
+  .welcome__sidebar {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .welcome__sidebar-footer {
+    margin-left: auto;
+  }
+  .welcome__progress {
+    flex: 1 1 100%;
+  }
   .welcome__main {
     padding: 20px 14px 32px;
   }

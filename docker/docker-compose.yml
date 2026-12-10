@@ -79,10 +79,10 @@ services:
       - STREAM_WARMUP_MS=${STREAM_WARMUP_MS:-15000}
       - CODEX_SEMANTIC_OUTPUT_TIMEOUT_MS=${CODEX_SEMANTIC_OUTPUT_TIMEOUT_MS:-60000}
       # Per-tenant concurrent in-flight request limit for this backend process.
-      - MANIFEST_CONCURRENCY_MAX=${MANIFEST_CONCURRENCY_MAX:-10}
+      - MANIFEST_CONCURRENCY_MAX=${MANIFEST_CONCURRENCY_MAX:-100}
       # Per-tenant (M201) and per-IP (M202) requests/minute for this backend process.
-      - MANIFEST_RATE_MAX_REQUESTS=${MANIFEST_RATE_MAX_REQUESTS:-200}
-      - MANIFEST_IP_RATE_MAX_REQUESTS=${MANIFEST_IP_RATE_MAX_REQUESTS:-500}
+      - MANIFEST_RATE_MAX_REQUESTS=${MANIFEST_RATE_MAX_REQUESTS:-1000}
+      - MANIFEST_IP_RATE_MAX_REQUESTS=${MANIFEST_IP_RATE_MAX_REQUESTS:-2000}
       # Both are deliberately hardcoded, not `${VAR:-default}`. The image is a
       # production artifact: NODE_ENV=production is what makes it one, and the
       # seeder refuses to run under it anyway (database-seeder.service.ts logs
@@ -173,6 +173,9 @@ services:
       # latest TierGates release so it can show a "new version available"
       # badge. Set MANIFEST_UPDATE_CHECK_DISABLED=1 on air-gapped installs.
       - MANIFEST_UPDATE_CHECK_DISABLED=${MANIFEST_UPDATE_CHECK_DISABLED:-0}
+      # Model deprecation notes. Off: nothing is fetched unless
+      # MODEL_DEPRECATIONS_URL points at a catalogue JSON file.
+      - MODEL_DEPRECATIONS_URL=${MODEL_DEPRECATIONS_URL:-}
     depends_on:
       postgres:
         condition: service_healthy

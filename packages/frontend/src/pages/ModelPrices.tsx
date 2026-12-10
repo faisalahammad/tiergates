@@ -47,6 +47,7 @@ function formatPrice(price: number | null): string {
   return `$${price.toFixed(2)}`;
 }
 
+import { formatClock } from '../services/time-format.js';
 const ModelPrices: Component = () => {
   preloadModelDisplayNames();
   const [data, { refetch }] = createResource(() => getModelPrices() as Promise<ModelPricesData>);
@@ -171,13 +172,8 @@ const ModelPrices: Component = () => {
   const formatSyncTime = (ts: string | null) => {
     if (!ts) return 'Never';
     const d = new Date(ts);
-    return d.toLocaleString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    const date = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    return `${date}, ${formatClock(d)}`;
   };
 
   return (

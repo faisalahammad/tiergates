@@ -1,4 +1,12 @@
 import { InstanceSettingsService } from './instance-settings.service';
+import { proxyLimitDefaults } from '../routing/proxy/proxy-rate-limiter';
+
+const NO_SAVED_LIMITS = {
+  concurrencyMax: null,
+  rateMaxRequests: null,
+  ipRateMaxRequests: null,
+  proxyLimitDefaults: proxyLimitDefaults(),
+};
 
 describe('InstanceSettingsService', () => {
   const originalMode = process.env['MANIFEST_MODE'];
@@ -84,14 +92,30 @@ describe('InstanceSettingsService', () => {
       await expect(service.getSettings()).resolves.toEqual({
         signupEnabled: true,
         logRetentionDays: null,
+        timeFormat: '24h',
+        ...NO_SAVED_LIMITS,
       });
     });
 
     it('reads stored values', async () => {
-      getOrCreate.mockResolvedValue(row({ signup_enabled: false, log_retention_days: 30 }));
+      getOrCreate.mockResolvedValue(
+        row({
+          signup_enabled: false,
+          log_retention_days: 30,
+          time_format: '12h',
+          proxy_concurrency_max: 250,
+          proxy_rate_max_requests: 5000,
+          proxy_ip_rate_max_requests: 9000,
+        }),
+      );
       await expect(service.getSettings()).resolves.toEqual({
         signupEnabled: false,
         logRetentionDays: 30,
+        timeFormat: '12h',
+        concurrencyMax: 250,
+        rateMaxRequests: 5000,
+        ipRateMaxRequests: 9000,
+        proxyLimitDefaults: proxyLimitDefaults(),
       });
     });
 
@@ -107,6 +131,22 @@ describe('InstanceSettingsService', () => {
       update.mockClear();
       await service.updateSettings({ logRetentionDays: 7 });
       expect(update).toHaveBeenCalledWith('singleton', { log_retention_days: 7 });
+
+      update.mockClear();
+      await service.updateSettings({ timeFormat: '12h' });
+      expect(update).toHaveBeenCalledWith('singleton', { time_format: '12h' });
+
+      update.mockClear();
+      await service.updateSettings({
+        concurrencyMax: 250,
+        rateMaxRequests: null,
+        ipRateMaxRequests: 9000,
+      });
+      expect(update).toHaveBeenCalledWith('singleton', {
+        proxy_concurrency_max: 250,
+        proxy_rate_max_requests: null,
+        proxy_ip_rate_max_requests: 9000,
+      });
     });
 
     it('clears the retention window with null', async () => {
@@ -118,6 +158,8 @@ describe('InstanceSettingsService', () => {
       await expect(service.updateSettings({})).resolves.toEqual({
         signupEnabled: true,
         logRetentionDays: null,
+        timeFormat: '24h',
+        ...NO_SAVED_LIMITS,
       });
       expect(update).not.toHaveBeenCalled();
       expect(getOrCreate).toHaveBeenCalledTimes(2);

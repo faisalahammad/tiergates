@@ -21,7 +21,9 @@ import {
 } from 'manifest-shared';
 import { formatParamValue } from './MessageDetailsSections.jsx';
 import { providerIcon } from './ProviderIcon.jsx';
-import { AutofixIcon, FallbackIcon } from './message-table-cells.jsx';
+import { AutofixIcon, customProviderMark, FallbackIcon } from './message-table-cells.jsx';
+import { stripCustomPrefix } from '../services/routing-utils.js';
+import { formatClock } from '../services/time-format.js';
 import { authBadgeFor } from './AuthBadge.js';
 import RequestMessages, { type RecordingView } from './RequestMessages.jsx';
 import '../styles/request-drawer.css';
@@ -42,6 +44,7 @@ interface Attempt {
   provider: string;
   model: string;
   auth_type: string;
+  provider_key_label?: string;
   error_message?: string;
   error_origin?: string;
   error_class?: string;
@@ -73,10 +76,7 @@ function fmtDate(iso: string): string {
   const d = new Date(iso);
   const mon = d.toLocaleString('en-US', { month: 'short' });
   const day = d.getDate();
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mm = String(d.getMinutes()).padStart(2, '0');
-  const ss = String(d.getSeconds()).padStart(2, '0');
-  return `${mon} ${day}, ${hh}:${mm}:${ss}`;
+  return `${mon} ${day}, ${formatClock(d, true)}`;
 }
 
 function statusLabel(status: string): string {
@@ -142,6 +142,7 @@ function buildAttempts(msg: any): Attempt[] {
       provider: att.provider ?? msg.provider,
       model: att.model ?? msg.model ?? msg.model_id,
       auth_type: att.auth_type ?? msg.auth_type,
+      provider_key_label: att.provider_key_label ?? undefined,
       error_message: attemptErrorMessage(att, msg.error_message),
       error_origin: att.error_origin ?? undefined,
       error_class: att.error_class ?? undefined,
@@ -184,6 +185,7 @@ function buildAttempts(msg: any): Attempt[] {
       provider: msg.provider,
       model: msg.model || msg.model_id,
       auth_type: msg.auth_type,
+      provider_key_label: msg.provider_key_label ?? undefined,
       error_message: attemptErrorMessage(msg, msg.error_message),
       error_origin: msg.error_origin,
       error_class: msg.error_class,
@@ -295,6 +297,30 @@ const RequestDrawer: Component<RequestDrawerProps> = (props) => {
     return msg.status;
   };
 
+  // Custom providers are stored as `custom:<uuid>`; show their names instead.
+  const customName = (id: string | undefined) => {
+    const key = id?.match(/^custom:[^/]+/)?.[0];
+    return key ? (m()?.custom_provider_names?.[key] ?? 'Deleted custom provider') : undefined;
+  };
+  const modelLabel = (model: string) => stripCustomPrefix(model);
+  // Stored error text can carry `custom:<uuid>` ids (older rows, upstream text); show names.
+  const readableError = (text: string) =>
+    text
+      .replace(/(custom:[\w-]+)\/\1\//g, '$1/')
+      .replace(
+        /custom:[\w-]+/g,
+        (id) => m()?.custom_provider_names?.[id] ?? 'Deleted custom provider',
+      );
+  const qualifiedModel = (model: string | undefined) => {
+    if (!model) return model;
+    const name = customName(model);
+    return name ? `${name} / ${modelLabel(model)}` : model;
+  };
+  const providerMark = (provider: string, model: string | undefined) => {
+    const name = customName(provider);
+    return name ? customProviderMark(name, model ?? provider, 14) : providerIcon(provider, 14);
+  };
+
   const headerProvider = () => currentAttempt()?.provider ?? m()?.provider;
   const headerAuthType = () => currentAttempt()?.auth_type ?? m()?.auth_type;
   const headerModel = () => currentAttempt()?.model ?? m()?.model ?? m()?.model_id;
@@ -346,10 +372,10 @@ const RequestDrawer: Component<RequestDrawerProps> = (props) => {
                       style="display: inline-flex; align-items: center; gap: 4px;"
                     >
                       <span style="display: inline-flex; position: relative; flex-shrink: 0; width: 14px; height: 14px;">
-                        {providerIcon(headerProvider(), 14)}
+                        {providerMark(headerProvider(), headerModel())}
                         {authBadgeFor(headerAuthType(), 8)}
                       </span>
-                      {headerModel()}
+                      {qualifiedModel(headerModel())}
                     </span>
                   </Show>
                   <Show when={msg().timestamp}>
@@ -398,7 +424,19 @@ const RequestDrawer: Component<RequestDrawerProps> = (props) => {
                               </svg>
                             )}
                           </span>
-                          <span class="attempt-item__model">{att.model ?? 'No provider'}</span>
+                          <span class="attempt-item__text">
+                            <span class="attempt-item__model" title={qualifiedModel(att.model)}>
+                              {att.model ? modelLabel(att.model) : 'No provider'}
+                            </span>
+                            <Show when={att.provider_key_label}>
+                              <span
+                                class="attempt-item__key"
+                                title={`API key: ${att.provider_key_label}`}
+                              >
+                                {att.provider_key_label}
+                              </span>
+                            </Show>
+                          </span>
                           <span class={`attempt-code ${attemptStatusClass(att.status)}`}>
                             {attemptCode(att)}
                           </span>
@@ -488,8 +526,8 @@ const RequestDrawer: Component<RequestDrawerProps> = (props) => {
                                 <div class="drawer-kv">
                                   <span class="drawer-kv__key">Provider</span>
                                   <span style="display: inline-flex; align-items: center; gap: 6px;">
-                                    {providerIcon(att().provider, 14)}
-                                    {att().provider ?? '-'}
+                                    {providerMark(att().provider, att().model)}
+                                    {customName(att().provider) ?? att().provider ?? '-'}
                                   </span>
                                 </div>
                                 <Show when={att().auth_type}>
@@ -498,11 +536,23 @@ const RequestDrawer: Component<RequestDrawerProps> = (props) => {
                                     <span>{att().auth_type}</span>
                                   </div>
                                 </Show>
+                                <Show when={att().provider_key_label}>
+                                  <div class="drawer-kv">
+                                    <span class="drawer-kv__key">API Key</span>
+                                    <span>{att().provider_key_label}</span>
+                                  </div>
+                                </Show>
                                 <div class="drawer-kv">
                                   <span class="drawer-kv__key">Model</span>
-                                  <span>{att().model ?? '-'}</span>
+                                  <span>{att().model ? modelLabel(att().model) : '-'}</span>
                                 </div>
-                                <Show when={att().model_id && att().model_id !== att().model}>
+                                <Show
+                                  when={
+                                    att().model_id &&
+                                    att().model_id !== att().model &&
+                                    !att().model_id!.startsWith('custom:')
+                                  }
+                                >
                                   <div class="drawer-kv">
                                     <span class="drawer-kv__key">Model ID</span>
                                     <span>{att().model_id}</span>
@@ -628,7 +678,7 @@ const RequestDrawer: Component<RequestDrawerProps> = (props) => {
                                       {isSuccessStatus(att().status)
                                         ? 'This fallback recovered the request.'
                                         : 'This fallback attempt failed.'}{' '}
-                                      Fell back from {att().fallback_from_model}.
+                                      Fell back from {qualifiedModel(att().fallback_from_model)}.
                                     </div>
                                   </div>
                                 </Show>
@@ -641,7 +691,7 @@ const RequestDrawer: Component<RequestDrawerProps> = (props) => {
                                       Error
                                     </div>
                                     <div style="font-size: var(--font-size-sm); color: hsl(var(--destructive)); font-family: var(--font-mono, monospace); overflow-wrap: anywhere; white-space: pre-wrap; margin-bottom: 8px;">
-                                      {att().error_message}
+                                      {readableError(att().error_message!)}
                                     </div>
                                     <Show
                                       when={
@@ -755,7 +805,8 @@ const RequestDrawer: Component<RequestDrawerProps> = (props) => {
                                       {isSuccessStatus(attempts()[att().index]?.status)
                                         ? 'Recovered by fallback to'
                                         : 'Continued with fallback to'}{' '}
-                                      {attempts()[att().index]?.model} (attempt {att().index + 1}).
+                                      {qualifiedModel(attempts()[att().index]?.model)} (attempt{' '}
+                                      {att().index + 1}).
                                     </div>
                                   </div>
                                 </Show>

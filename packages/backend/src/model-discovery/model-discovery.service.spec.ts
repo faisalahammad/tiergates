@@ -662,6 +662,40 @@ describe('ModelDiscoveryService', () => {
     expect(providerRepo.save).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['api_key', { requireLive: true }],
+    ['subscription', {}],
+  ] as const)(
+    'asks for a live model list on a %s connection refresh only when the catalog is no substitute',
+    async (authType, expected) => {
+      fetcher.fetch.mockResolvedValue([makeModel({ id: 'gpt-4o' })]);
+
+      await service.discoverModels(makeProvider({ provider: 'openai', auth_type: authType }), {
+        requireFreshModels: true,
+      });
+
+      expect(fetcher.fetch.mock.calls[0][4]).toEqual(expected);
+    },
+  );
+
+  it('keeps the cached models when a provider refresh cannot reach the provider', async () => {
+    const cachedModels = [makeModel({ id: 'previous-model' })];
+    const provider = makeProvider({ provider: 'openai', cached_models: cachedModels });
+    providerRepo.find.mockResolvedValue([provider]);
+    fetcher.fetch.mockRejectedValue(new Error('Could not fetch models from openai'));
+
+    const result = await service.refreshProvider('tenant-1', 'openai', 'api_key');
+
+    expect(fetcher.fetch.mock.calls[0][4]).toEqual({ forceRefresh: true, requireLive: true });
+    expect(result).toMatchObject({
+      ok: false,
+      model_count: 1,
+      error: 'Could not fetch models from openai',
+    });
+    expect(provider.cached_models).toBe(cachedModels);
+    expect(providerRepo.save).not.toHaveBeenCalled();
+  });
+
   it('reports a failed Copilot token exchange during a connection refresh', async () => {
     const provider = makeProvider({ provider: 'copilot', auth_type: 'subscription' });
     mockCopilotTokenService.getCopilotToken.mockRejectedValueOnce(
@@ -828,6 +862,7 @@ describe('ModelDiscoveryService', () => {
       });
       expect(fetcher.fetch).toHaveBeenCalledWith('openai', 'decrypted-key', 'api_key', undefined, {
         forceRefresh: true,
+        requireLive: true,
       });
       expect(result.ok).toBe(true);
       expect(result.model_count).toBe(2);

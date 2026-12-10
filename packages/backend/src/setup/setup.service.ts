@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import type { TimeFormat } from 'manifest-shared';
 import { CreateAdminDto } from './dto/create-admin.dto';
 import { OLLAMA_HOST } from '../common/constants/ollama';
 import { getContainerHostAlias, isSelfHosted } from '../common/utils/detect-self-hosted';
@@ -92,6 +93,18 @@ export class SetupService {
       );
     } catch {
       return true;
+    }
+  }
+
+  /** Clock the dashboard prints times with; 24-hour when it cannot be read. */
+  async getTimeFormat(): Promise<TimeFormat> {
+    try {
+      const rows = await this.dataSource.query<{ time_format: string }[]>(
+        `SELECT "time_format" FROM "install_metadata" LIMIT 1`,
+      );
+      return rows[0]?.time_format === '12h' ? '12h' : '24h';
+    } catch {
+      return '24h';
     }
   }
 

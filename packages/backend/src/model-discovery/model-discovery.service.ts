@@ -97,6 +97,8 @@ interface DiscoverModelsOptions {
   forceRefresh?: boolean;
   skipModelsDevRefresh?: boolean;
   requireFreshModels?: boolean;
+  /** Fail instead of using a catalog when the live model call fails. */
+  requireLive?: boolean;
 }
 
 @Injectable()
@@ -232,6 +234,13 @@ export class ModelDiscoveryService {
 
     const fetchOptions: ProviderModelFetchOptions = {
       ...(options.forceRefresh ? { forceRefresh: true } : {}),
+      // A subscription's curated list is a valid source when /models fails, and its
+      // stored token may simply be expired. An API key or local server has no
+      // such substitute, so a refresh must not overwrite the cache with a catalog.
+      ...((options.requireLive || options.requireFreshModels) &&
+      provider.auth_type !== 'subscription'
+        ? { requireLive: true }
+        : {}),
       // Bedrock keeps its last discovered CRIS profiles if the control plane fails.
       ...(isBedrockProvider(provider.provider)
         ? { previousModels: provider.cached_models ?? [] }
@@ -484,6 +493,7 @@ export class ModelDiscoveryService {
           const models = await this.discoverModels(provider, {
             forceRefresh: true,
             skipModelsDevRefresh: true,
+            requireLive: true,
           });
           return {
             ok: models.length > 0,

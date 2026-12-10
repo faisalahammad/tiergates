@@ -47,6 +47,7 @@ export function snapToBucket(u: uPlot, left: number, top: number): [number, numb
   return [snappedLeft, top];
 }
 
+import { formatClock } from '../services/time-format.js';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export function formatTooltipDate(epochSec: number, multiDay: boolean): string {
@@ -55,9 +56,7 @@ export function formatTooltipDate(epochSec: number, multiDay: boolean): string {
   const mon = MONTHS[d.getMonth()]!;
   const year = d.getFullYear();
   if (multiDay) return `${day} ${mon} ${year}`;
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mm = String(d.getMinutes()).padStart(2, '0');
-  return `${day} ${mon} ${year}, ${hh}:${mm}`;
+  return `${day} ${mon} ${year}, ${formatClock(d)}`;
 }
 
 const ROWS_PER_COL = 16;

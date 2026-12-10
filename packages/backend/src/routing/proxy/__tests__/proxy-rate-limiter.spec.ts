@@ -1,5 +1,5 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
-import { ProxyRateLimiter } from '../proxy-rate-limiter';
+import { LIMITS_REFRESH_MS, ProxyRateLimiter, proxyLimitDefaults } from '../proxy-rate-limiter';
 
 describe('ProxyRateLimiter', () => {
   let limiter: ProxyRateLimiter;
@@ -21,13 +21,13 @@ describe('ProxyRateLimiter', () => {
 
   describe('checkLimit', () => {
     it('allows requests within the limit', () => {
-      for (let i = 0; i < 200; i++) {
+      for (let i = 0; i < 1000; i++) {
         expect(() => limiter.checkLimit('user-1')).not.toThrow();
       }
     });
 
     it('throws 429 when rate exceeded', () => {
-      for (let i = 0; i < 200; i++) {
+      for (let i = 0; i < 1000; i++) {
         limiter.checkLimit('user-1');
       }
 
@@ -35,7 +35,7 @@ describe('ProxyRateLimiter', () => {
     });
 
     it('throws with correct status and message on rate exceeded', () => {
-      for (let i = 0; i < 200; i++) {
+      for (let i = 0; i < 1000; i++) {
         limiter.checkLimit('user-1');
       }
 
@@ -55,7 +55,7 @@ describe('ProxyRateLimiter', () => {
     it('resets after window expires', () => {
       jest.useFakeTimers();
 
-      for (let i = 0; i < 200; i++) {
+      for (let i = 0; i < 1000; i++) {
         limiter.checkLimit('user-1');
       }
       expect(() => limiter.checkLimit('user-1')).toThrow(HttpException);
@@ -67,7 +67,7 @@ describe('ProxyRateLimiter', () => {
     });
 
     it('isolates different users', () => {
-      for (let i = 0; i < 200; i++) {
+      for (let i = 0; i < 1000; i++) {
         limiter.checkLimit('user-1');
       }
 
@@ -76,8 +76,8 @@ describe('ProxyRateLimiter', () => {
     });
 
     it('counts all requests including those that will fail upstream', () => {
-      // All 200 calls should succeed (not just "successful" ones)
-      for (let i = 0; i < 200; i++) {
+      // All 1000 calls should succeed (not just "successful" ones)
+      for (let i = 0; i < 1000; i++) {
         limiter.checkLimit('user-1');
       }
       // 201st request should be blocked
@@ -87,18 +87,18 @@ describe('ProxyRateLimiter', () => {
     it('increments count across calls within the same window', () => {
       jest.useFakeTimers();
 
-      for (let i = 0; i < 100; i++) {
+      for (let i = 0; i < 500; i++) {
         limiter.checkLimit('user-1');
       }
 
       // Advance time but stay within window
       jest.advanceTimersByTime(30_000);
 
-      for (let i = 0; i < 100; i++) {
+      for (let i = 0; i < 500; i++) {
         limiter.checkLimit('user-1');
       }
 
-      // 201st request should be blocked
+      // 1001st request should be blocked
       expect(() => limiter.checkLimit('user-1')).toThrow(HttpException);
 
       jest.useRealTimers();
@@ -107,7 +107,7 @@ describe('ProxyRateLimiter', () => {
     it('resets window after expiry', () => {
       jest.useFakeTimers();
 
-      for (let i = 0; i < 200; i++) {
+      for (let i = 0; i < 1000; i++) {
         limiter.checkLimit('user-1');
       }
       expect(() => limiter.checkLimit('user-1')).toThrow(HttpException);
@@ -210,13 +210,13 @@ describe('ProxyRateLimiter', () => {
 
   describe('checkIpLimit', () => {
     it('allows requests within the IP limit', () => {
-      for (let i = 0; i < 500; i++) {
+      for (let i = 0; i < 2000; i++) {
         expect(() => limiter.checkIpLimit('192.168.1.1')).not.toThrow();
       }
     });
 
     it('throws 429 when IP rate exceeded', () => {
-      for (let i = 0; i < 500; i++) {
+      for (let i = 0; i < 2000; i++) {
         limiter.checkIpLimit('192.168.1.1');
       }
 
@@ -224,7 +224,7 @@ describe('ProxyRateLimiter', () => {
     });
 
     it('throws with correct status and message on IP rate exceeded', () => {
-      for (let i = 0; i < 500; i++) {
+      for (let i = 0; i < 2000; i++) {
         limiter.checkIpLimit('192.168.1.1');
       }
 
@@ -244,7 +244,7 @@ describe('ProxyRateLimiter', () => {
     it('resets after window expires', () => {
       jest.useFakeTimers();
 
-      for (let i = 0; i < 500; i++) {
+      for (let i = 0; i < 2000; i++) {
         limiter.checkIpLimit('192.168.1.1');
       }
       expect(() => limiter.checkIpLimit('192.168.1.1')).toThrow(HttpException);
@@ -256,7 +256,7 @@ describe('ProxyRateLimiter', () => {
     });
 
     it('isolates different IPs', () => {
-      for (let i = 0; i < 500; i++) {
+      for (let i = 0; i < 2000; i++) {
         limiter.checkIpLimit('192.168.1.1');
       }
 
@@ -310,25 +310,25 @@ describe('ProxyRateLimiter', () => {
       '0b101',
       '2e1',
       ' 40 ',
-    ])('falls back to 10 when MANIFEST_CONCURRENCY_MAX is %p', (configuredValue) => {
+    ])('falls back to 100 when MANIFEST_CONCURRENCY_MAX is %p', (configuredValue) => {
       limiter.onModuleDestroy();
       process.env.MANIFEST_CONCURRENCY_MAX = configuredValue;
       limiter = new ProxyRateLimiter();
 
-      for (let i = 0; i < 10; i++) {
+      for (let i = 0; i < 100; i++) {
         expect(() => limiter.acquireSlot('tenant-1')).not.toThrow();
       }
       expect(() => limiter.acquireSlot('tenant-1')).toThrow(HttpException);
     });
 
-    it('allows up to 10 concurrent slots', () => {
-      for (let i = 0; i < 10; i++) {
+    it('allows up to 100 concurrent slots', () => {
+      for (let i = 0; i < 100; i++) {
         expect(() => limiter.acquireSlot('user-1')).not.toThrow();
       }
     });
 
     it('throws 429 when concurrency limit reached', () => {
-      for (let i = 0; i < 10; i++) {
+      for (let i = 0; i < 100; i++) {
         limiter.acquireSlot('user-1');
       }
 
@@ -336,7 +336,7 @@ describe('ProxyRateLimiter', () => {
     });
 
     it('throws with correct status and message on concurrency exceeded', () => {
-      for (let i = 0; i < 10; i++) {
+      for (let i = 0; i < 100; i++) {
         limiter.acquireSlot('user-1');
       }
 
@@ -354,7 +354,7 @@ describe('ProxyRateLimiter', () => {
     });
 
     it('allows new slot after release', () => {
-      for (let i = 0; i < 10; i++) {
+      for (let i = 0; i < 100; i++) {
         limiter.acquireSlot('user-1');
       }
 
@@ -364,7 +364,7 @@ describe('ProxyRateLimiter', () => {
     });
 
     it('isolates concurrency between users', () => {
-      for (let i = 0; i < 10; i++) {
+      for (let i = 0; i < 100; i++) {
         limiter.acquireSlot('user-1');
       }
 
@@ -376,7 +376,7 @@ describe('ProxyRateLimiter', () => {
       limiter.acquireSlot('user-1');
       limiter.releaseSlot('user-1');
 
-      for (let i = 0; i < 10; i++) {
+      for (let i = 0; i < 100; i++) {
         expect(() => limiter.acquireSlot('user-1')).not.toThrow();
       }
     });
@@ -390,7 +390,7 @@ describe('ProxyRateLimiter', () => {
       limiter.releaseSlot('user-1');
       limiter.releaseSlot('user-1');
 
-      for (let i = 0; i < 10; i++) {
+      for (let i = 0; i < 100; i++) {
         expect(() => limiter.acquireSlot('user-1')).not.toThrow();
       }
       expect(() => limiter.acquireSlot('user-1')).toThrow(HttpException);
@@ -480,11 +480,124 @@ describe('ProxyRateLimiter', () => {
     it('keeps the default when the override is not a plain positive integer', () => {
       for (const bad of ['0', '-5', 'abc', '2.5', '', '1e3', '0x10']) {
         withEnv({ MANIFEST_RATE_MAX_REQUESTS: bad, MANIFEST_IP_RATE_MAX_REQUESTS: bad }, (l) => {
-          for (let i = 0; i < 200; i++) l.checkLimit('tenant-bad');
+          for (let i = 0; i < 1000; i++) l.checkLimit('tenant-bad');
           expect(() => l.checkLimit('tenant-bad')).toThrow(HttpException);
-          for (let i = 0; i < 500; i++) l.checkIpLimit('10.0.0.10');
+          for (let i = 0; i < 2000; i++) l.checkIpLimit('10.0.0.10');
           expect(() => l.checkIpLimit('10.0.0.10')).toThrow(HttpException);
         });
+      }
+    });
+  });
+
+  describe('limits saved in Instance settings', () => {
+    const originalMode = process.env['MANIFEST_MODE'];
+    const saved = (row: Record<string, unknown> | undefined) => ({
+      query: jest.fn().mockResolvedValue(row ? [row] : []),
+    });
+    const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+    beforeEach(() => {
+      process.env['MANIFEST_MODE'] = 'selfhosted';
+    });
+
+    afterEach(() => {
+      if (originalMode === undefined) delete process.env['MANIFEST_MODE'];
+      else process.env['MANIFEST_MODE'] = originalMode;
+    });
+
+    it('applies saved limits on boot and falls back per field when null', async () => {
+      const dataSource = saved({
+        proxy_concurrency_max: 2,
+        proxy_rate_max_requests: null,
+        proxy_ip_rate_max_requests: 1,
+      });
+      const l = new ProxyRateLimiter(dataSource as never);
+      try {
+        await flush();
+        expect(l.currentLimits()).toEqual({
+          concurrencyMax: 2,
+          rateMaxRequests: proxyLimitDefaults().rateMaxRequests,
+          ipRateMaxRequests: 1,
+        });
+        l.acquireSlot('t');
+        l.acquireSlot('t');
+        expect(() => l.acquireSlot('t')).toThrow(HttpException);
+        l.checkIpLimit('10.1.1.1');
+        expect(() => l.checkIpLimit('10.1.1.1')).toThrow(HttpException);
+      } finally {
+        l.onModuleDestroy();
+      }
+    });
+
+    it('uses the defaults when the singleton row does not exist yet', async () => {
+      const l = new ProxyRateLimiter(saved(undefined) as never);
+      try {
+        await flush();
+        expect(l.currentLimits()).toEqual(proxyLimitDefaults());
+      } finally {
+        l.onModuleDestroy();
+      }
+    });
+
+    it('re-reads the limits on every refresh tick', async () => {
+      jest.useFakeTimers();
+      const dataSource = saved({ proxy_concurrency_max: 5 });
+      const l = new ProxyRateLimiter(dataSource as never);
+      try {
+        await Promise.resolve();
+        dataSource.query.mockResolvedValue([{ proxy_concurrency_max: 7 }]);
+        jest.advanceTimersByTime(LIMITS_REFRESH_MS);
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(dataSource.query).toHaveBeenCalledTimes(2);
+        expect(l.currentLimits().concurrencyMax).toBe(7);
+      } finally {
+        l.onModuleDestroy();
+        jest.useRealTimers();
+      }
+    });
+
+    it('skips a refresh while an earlier read is still running', async () => {
+      let finish: (rows: unknown[]) => void = () => undefined;
+      const dataSource = {
+        query: jest.fn().mockReturnValue(new Promise((resolve) => (finish = resolve))),
+      };
+      const l = new ProxyRateLimiter(dataSource as never);
+      try {
+        await l.refreshLimits();
+        expect(dataSource.query).toHaveBeenCalledTimes(1);
+        finish([{ proxy_concurrency_max: 4 }]);
+        await flush();
+        expect(l.currentLimits().concurrencyMax).toBe(4);
+        dataSource.query.mockResolvedValue([{ proxy_concurrency_max: 6 }]);
+        await l.refreshLimits();
+        expect(l.currentLimits().concurrencyMax).toBe(6);
+      } finally {
+        l.onModuleDestroy();
+      }
+    });
+
+    it('keeps the last known limits when the read fails', async () => {
+      const dataSource = { query: jest.fn().mockRejectedValue(new Error('no column')) };
+      const l = new ProxyRateLimiter(dataSource as never);
+      try {
+        await flush();
+        expect(l.currentLimits()).toEqual(proxyLimitDefaults());
+      } finally {
+        l.onModuleDestroy();
+      }
+    });
+
+    it('never reads the database on Cloud', async () => {
+      process.env['MANIFEST_MODE'] = 'cloud';
+      const dataSource = saved({ proxy_concurrency_max: 1 });
+      const l = new ProxyRateLimiter(dataSource as never);
+      try {
+        await flush();
+        expect(dataSource.query).not.toHaveBeenCalled();
+        expect(l.currentLimits()).toEqual(proxyLimitDefaults());
+      } finally {
+        l.onModuleDestroy();
       }
     });
   });

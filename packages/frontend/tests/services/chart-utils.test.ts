@@ -6,6 +6,7 @@ let cleanupCb: (() => void) | null = null;
 let effectCb: (() => void) | null = null;
 
 vi.mock('solid-js', () => ({
+  createSignal: (value: unknown) => [() => value, () => {}],
   onMount: (cb: () => void) => {
     mountCb = cb;
   },

@@ -1,3 +1,4 @@
+import { formatClock } from '../services/time-format.js';
 import { For, Show, type Component } from 'solid-js';
 import type { NotificationLog } from '../services/api.js';
 
@@ -10,12 +11,8 @@ function formatValue(log: NotificationLog, field: 'actual_value' | 'threshold_va
 function formatDate(dateStr: string): string {
   const normalized = dateStr.endsWith('Z') ? dateStr : dateStr.replace(' ', 'T') + 'Z';
   const d = new Date(normalized);
-  return d.toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  const date = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return `${date}, ${formatClock(d)}`;
 }
 
 interface Props {

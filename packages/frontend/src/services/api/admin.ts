@@ -1,3 +1,4 @@
+import type { ProxyLimitKey, TimeFormat } from 'manifest-shared';
 import { fetchJson, fetchMutate } from './core.js';
 
 /** Mirrors `InstanceSettings` in `packages/backend/src/admin/instance-settings.service.ts`. */
@@ -5,6 +6,13 @@ export interface InstanceSettings {
   signupEnabled: boolean;
   /** Days to keep Requests and their logs; null keeps them forever. */
   logRetentionDays: number | null;
+  timeFormat: TimeFormat;
+  /** Saved gateway limits; null uses `proxyLimitDefaults`. */
+  concurrencyMax: number | null;
+  rateMaxRequests: number | null;
+  ipRateMaxRequests: number | null;
+  /** Each limit when nothing is saved: the env var or the built-in default. */
+  proxyLimitDefaults: Record<ProxyLimitKey, number>;
 }
 
 export function getAdminStatus(): Promise<{ isSuperAdmin: boolean }> {

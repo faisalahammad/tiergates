@@ -1,3 +1,4 @@
+import type { TimeFormat } from 'manifest-shared';
 import { Body, Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { Public } from '../common/decorators/public.decorator';
 import { CreateAdminDto } from './dto/create-admin.dto';
@@ -19,6 +20,7 @@ export class SetupController {
     mcpEnabled: boolean;
     autofixAvailable: boolean;
     signUpEnabled: boolean;
+    timeFormat: TimeFormat;
   }> {
     const selfHosted = this.setupService.isSelfHosted();
     const ollamaAvailable = selfHosted ? await this.setupService.isOllamaAvailable() : false;
@@ -32,6 +34,7 @@ export class SetupController {
       mcpEnabled: this.setupService.isMcpEnabled(),
       autofixAvailable: this.setupService.isAutofixAvailable(),
       signUpEnabled: await this.setupService.isSignUpEnabled(),
+      timeFormat: await this.setupService.getTimeFormat(),
     };
   }
 

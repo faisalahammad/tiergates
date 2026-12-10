@@ -13,7 +13,7 @@ vi.mock('../../src/services/setup-status.js', () => ({
 }));
 
 vi.mock('../../src/components/message-table-types.js', () => ({
-  COMPACT_COLUMNS: ['status', 'trigger', 'date', 'model'],
+  REQUEST_COLUMNS: ['status', 'trigger', 'date', 'model'],
 }));
 
 describe('use-overview-range', () => {
@@ -145,7 +145,7 @@ describe('use-overview-range', () => {
   });
 
   describe('useOverviewColumns', () => {
-    it('returns COMPACT_COLUMNS (the same set everywhere now that feedback is gone)', () => {
+    it('returns REQUEST_COLUMNS (the same set everywhere now that feedback is gone)', () => {
       let cols: (() => string[]) | undefined;
       const dispose = createRoot((d) => {
         const { columns } = useOverviewColumns();

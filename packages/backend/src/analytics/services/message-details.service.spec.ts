@@ -127,6 +127,7 @@ describe('MessageDetailsService', () => {
       model: 'gpt-4o',
       status: 'ok',
       autofix_status: null,
+      custom_provider_names: {},
       error_message: null,
       error_http_status: null,
       error_origin: null,
@@ -490,6 +491,47 @@ describe('MessageDetailsService', () => {
       'attempt-1',
       'attempt-2',
     ]);
+  });
+
+  it('names the custom providers a request touched, scoped to the tenant', async () => {
+    const attempts = [
+      { ...baseMessage, id: 'a-1', provider: 'custom:p-1', model: 'custom:p-1/vendor/model' },
+      {
+        ...baseMessage,
+        id: 'a-2',
+        provider: 'openai',
+        fallback_from_model: 'custom:gone/old-model',
+      },
+    ];
+    const providerRepo = { find: jest.fn().mockResolvedValue([{ id: 'p-1', name: 'My LLM' }]) };
+    const named = new MessageDetailsService(
+      { find: jest.fn().mockResolvedValue(attempts) } as never,
+      { findOne: jest.fn().mockResolvedValue({ id: 'request-1', tenant_id: 't1' }) } as never,
+      undefined,
+      providerRepo as never,
+    );
+
+    const result = await named.getDetails('request-1', 't1');
+
+    expect(result.message.custom_provider_names).toEqual({ 'custom:p-1': 'My LLM' });
+    const { where } = providerRepo.find.mock.calls[0][0];
+    expect(where.tenant_id).toBe('t1');
+    expect(where.id.value).toEqual(expect.arrayContaining(['p-1', 'gone']));
+  });
+
+  it('does not query custom providers when the request used none', async () => {
+    const providerRepo = { find: jest.fn() };
+    const named = new MessageDetailsService(
+      { find: jest.fn().mockResolvedValue([{ ...baseMessage, id: 'a-1' }]) } as never,
+      { findOne: jest.fn().mockResolvedValue({ id: 'request-1', tenant_id: 't1' }) } as never,
+      undefined,
+      providerRepo as never,
+    );
+
+    const result = await named.getDetails('request-1', 't1');
+
+    expect(result.message.custom_provider_names).toEqual({});
+    expect(providerRepo.find).not.toHaveBeenCalled();
   });
 
   it('returns a zero-attempt request with request-level fallbacks', async () => {

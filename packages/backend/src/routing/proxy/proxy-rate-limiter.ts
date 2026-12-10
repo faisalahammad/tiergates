@@ -1,17 +1,51 @@
-import { Injectable, OnModuleDestroy, HttpStatus } from '@nestjs/common';
+import { Injectable, OnModuleDestroy, HttpStatus, Optional } from '@nestjs/common';
+import { DataSource } from 'typeorm';
 import { ManifestError } from '../../common/errors/manifest-error';
+import { isSelfHosted } from '../../common/utils/detect-self-hosted';
 import { optionalPositiveInteger } from '../../config/env.util';
 
 const RATE_WINDOW_MS = 60_000;
-const DEFAULT_RATE_MAX_REQUESTS = 200;
-const DEFAULT_IP_RATE_MAX_REQUESTS = 500;
+const DEFAULT_RATE_MAX_REQUESTS = 1000;
+const DEFAULT_IP_RATE_MAX_REQUESTS = 2000;
 const MAX_RATE_ENTRIES = 50_000;
-const DEFAULT_CONCURRENCY_MAX = 10;
+// One tenant's harnesses share this cap, and a streaming coding-agent call
+// holds its slot for minutes, so a few agents with subagents passed 10 fast.
+const DEFAULT_CONCURRENCY_MAX = 100;
 const CLEANUP_INTERVAL_MS = 60_000;
+/** How often saved Instance settings limits are re-read, on every replica. */
+export const LIMITS_REFRESH_MS = 10_000;
+
+export interface ProxyLimits {
+  concurrencyMax: number;
+  rateMaxRequests: number;
+  ipRateMaxRequests: number;
+}
+
+/**
+ * The limits used when the super admin saved none: the env var when it is a
+ * plain positive integer, else the built-in default, so a typo in .env can
+ * never disable a guardrail.
+ */
+export function proxyLimitDefaults(env: NodeJS.ProcessEnv = process.env): ProxyLimits {
+  return {
+    concurrencyMax:
+      optionalPositiveInteger(env.MANIFEST_CONCURRENCY_MAX) ?? DEFAULT_CONCURRENCY_MAX,
+    rateMaxRequests:
+      optionalPositiveInteger(env.MANIFEST_RATE_MAX_REQUESTS) ?? DEFAULT_RATE_MAX_REQUESTS,
+    ipRateMaxRequests:
+      optionalPositiveInteger(env.MANIFEST_IP_RATE_MAX_REQUESTS) ?? DEFAULT_IP_RATE_MAX_REQUESTS,
+  };
+}
 
 interface RateEntry {
   count: number;
   windowStart: number;
+}
+
+interface SavedLimitsRow {
+  proxy_concurrency_max: number | null;
+  proxy_rate_max_requests: number | null;
+  proxy_ip_rate_max_requests: number | null;
 }
 
 @Injectable()
@@ -19,26 +53,57 @@ export class ProxyRateLimiter implements OnModuleDestroy {
   private readonly rates = new Map<string, RateEntry>();
   private readonly ipRates = new Map<string, RateEntry>();
   private readonly concurrency = new Map<string, number>();
-  private readonly concurrencyMax =
-    optionalPositiveInteger(process.env.MANIFEST_CONCURRENCY_MAX) ?? DEFAULT_CONCURRENCY_MAX;
-  // Operator overrides must be plain positive integers; anything else keeps
-  // the default so a typo in .env can never disable a guardrail.
-  private readonly rateMaxRequests =
-    optionalPositiveInteger(process.env.MANIFEST_RATE_MAX_REQUESTS) ?? DEFAULT_RATE_MAX_REQUESTS;
-  private readonly ipRateMaxRequests =
-    optionalPositiveInteger(process.env.MANIFEST_IP_RATE_MAX_REQUESTS) ??
-    DEFAULT_IP_RATE_MAX_REQUESTS;
+  private readonly defaults = proxyLimitDefaults();
+  private limits: ProxyLimits = { ...this.defaults };
   private readonly cleanupTimer: ReturnType<typeof setInterval>;
+  private readonly refreshTimer?: ReturnType<typeof setInterval>;
+  // One read at a time, so an older read can never overwrite a newer one.
+  private refreshing = false;
 
-  constructor() {
+  constructor(@Optional() private readonly dataSource?: DataSource) {
     this.cleanupTimer = setInterval(() => this.evictExpired(), CLEANUP_INTERVAL_MS);
     if (typeof this.cleanupTimer === 'object' && 'unref' in this.cleanupTimer) {
       this.cleanupTimer.unref();
+    }
+    // Only self-hosted installs have a super admin who can save limits.
+    if (dataSource && isSelfHosted()) {
+      this.refreshTimer = setInterval(() => void this.refreshLimits(), LIMITS_REFRESH_MS);
+      if (typeof this.refreshTimer === 'object' && 'unref' in this.refreshTimer) {
+        this.refreshTimer.unref();
+      }
+      void this.refreshLimits();
     }
   }
 
   onModuleDestroy(): void {
     clearInterval(this.cleanupTimer);
+    if (this.refreshTimer) clearInterval(this.refreshTimer);
+  }
+
+  /** The limits in force right now. */
+  currentLimits(): ProxyLimits {
+    return { ...this.limits };
+  }
+
+  /** Re-reads the limits saved in Instance settings; NULL falls back to the defaults. */
+  async refreshLimits(): Promise<void> {
+    if (this.refreshing) return;
+    this.refreshing = true;
+    try {
+      const rows = (await this.dataSource!.query(
+        `SELECT "proxy_concurrency_max", "proxy_rate_max_requests", "proxy_ip_rate_max_requests" FROM "install_metadata" WHERE "id" = 'singleton'`,
+      )) as SavedLimitsRow[];
+      const row = rows[0];
+      this.limits = {
+        concurrencyMax: row?.proxy_concurrency_max ?? this.defaults.concurrencyMax,
+        rateMaxRequests: row?.proxy_rate_max_requests ?? this.defaults.rateMaxRequests,
+        ipRateMaxRequests: row?.proxy_ip_rate_max_requests ?? this.defaults.ipRateMaxRequests,
+      };
+    } catch {
+      // Keep the last known limits: the columns may not be migrated yet at boot.
+    } finally {
+      this.refreshing = false;
+    }
   }
 
   /**
@@ -53,7 +118,7 @@ export class ProxyRateLimiter implements OnModuleDestroy {
       entry = { count: 0, windowStart: now };
     }
 
-    if (entry.count >= this.rateMaxRequests) {
+    if (entry.count >= this.limits.rateMaxRequests) {
       throw new ManifestError('M201', HttpStatus.TOO_MANY_REQUESTS);
     }
 
@@ -78,7 +143,7 @@ export class ProxyRateLimiter implements OnModuleDestroy {
       entry = { count: 0, windowStart: now };
     }
 
-    if (entry.count >= this.ipRateMaxRequests) {
+    if (entry.count >= this.limits.ipRateMaxRequests) {
       throw new ManifestError('M202', HttpStatus.TOO_MANY_REQUESTS);
     }
 
@@ -91,7 +156,7 @@ export class ProxyRateLimiter implements OnModuleDestroy {
 
   acquireSlot(tenantId: string): void {
     const current = this.concurrency.get(tenantId) ?? 0;
-    if (current >= this.concurrencyMax) {
+    if (current >= this.limits.concurrencyMax) {
       throw new ManifestError('M203', HttpStatus.TOO_MANY_REQUESTS);
     }
     this.concurrency.set(tenantId, current + 1);

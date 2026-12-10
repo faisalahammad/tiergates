@@ -2203,6 +2203,7 @@ describe('ProviderModelFetcherService', () => {
 
       const result = await service.fetch('gemini', 'key');
       expect(result).toEqual([]);
+      expect(PROVIDER_CONFIGS.gemini.parse({ models: 'wrong' }, 'gemini')).toEqual([]);
     });
 
     it('should deduplicate versioned models when alias exists', async () => {
@@ -2266,6 +2267,217 @@ describe('ProviderModelFetcherService', () => {
         expect.stringContaining('key=my-gem-key'),
         expect.objectContaining({ headers: {} }),
       );
+    });
+
+    it('should follow nextPageToken and request the maximum page size', async () => {
+      fetchSpy
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            models: [
+              {
+                name: 'models/gemini-2.5-pro',
+                supportedGenerationMethods: ['generateContent'],
+              },
+              {
+                name: 'models/gemini-2.5-flash-001',
+                supportedGenerationMethods: ['generateContent'],
+              },
+            ],
+            nextPageToken: 'page-2',
+          }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            models: [
+              {
+                name: 'models/gemini-2.5-flash',
+                supportedGenerationMethods: ['generateContent'],
+              },
+            ],
+          }),
+        });
+
+      const result = await service.fetch('gemini', 'gemini-key');
+
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      const firstUrl = new URL(fetchSpy.mock.calls[0][0] as string);
+      const secondUrl = new URL(fetchSpy.mock.calls[1][0] as string);
+      expect(firstUrl.searchParams.get('key')).toBe('gemini-key');
+      expect(firstUrl.searchParams.get('pageSize')).toBe('1000');
+      expect(firstUrl.searchParams.get('pageToken')).toBeNull();
+      expect(secondUrl.searchParams.get('pageToken')).toBe('page-2');
+      // Versioned variants are deduplicated against aliases from other pages.
+      expect(result.map((m) => m.id)).toEqual(['gemini-2.5-pro', 'gemini-2.5-flash']);
+    });
+
+    it('should stop paginating when Gemini repeats a page token', async () => {
+      fetchSpy.mockImplementation(async () => {
+        const page = fetchSpy.mock.calls.length;
+        return {
+          ok: true,
+          json: async () => ({
+            models: [
+              {
+                name: `models/gemini-page-${page}`,
+                supportedGenerationMethods: ['generateContent'],
+              },
+            ],
+            nextPageToken: 'same-token',
+          }),
+        };
+      });
+
+      const result = await service.fetch('gemini', 'gemini-key');
+
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(result.map((m) => m.id)).toEqual(['gemini-page-1', 'gemini-page-2']);
+    });
+
+    it('should cap Gemini pagination at 20 pages when unique page tokens keep arriving', async () => {
+      const warnSpy = jest
+        .spyOn((service as unknown as { logger: { warn: (msg: string) => void } }).logger, 'warn')
+        .mockImplementation(() => {});
+
+      try {
+        Array.from({ length: 25 }, (_, index) => {
+          fetchSpy.mockResolvedValueOnce({
+            ok: true,
+            json: async () => ({
+              models: [
+                {
+                  name: `models/gemini-page-${index}`,
+                  supportedGenerationMethods: ['generateContent'],
+                },
+              ],
+              nextPageToken: `page-${index + 1}`,
+            }),
+          });
+        });
+
+        const result = await service.fetch('gemini', 'gemini-key');
+
+        expect(fetchSpy).toHaveBeenCalledTimes(20);
+        const lastUrl = new URL(fetchSpy.mock.calls[19][0] as string);
+        expect(lastUrl.searchParams.get('pageSize')).toBe('1000');
+        expect(lastUrl.searchParams.get('pageToken')).toBe('page-19');
+        expect(result.map((m) => m.id)).toEqual(
+          Array.from({ length: 20 }, (_, index) => `gemini-page-${index}`),
+        );
+        expect(warnSpy).toHaveBeenCalledWith('Stopping Gemini model pagination after 20 pages');
+      } finally {
+        warnSpy.mockRestore();
+      }
+    });
+
+    it('should keep collected models when a later Gemini page returns a non-OK status', async () => {
+      const warnSpy = jest
+        .spyOn((service as unknown as { logger: { warn: (msg: string) => void } }).logger, 'warn')
+        .mockImplementation(() => {});
+
+      try {
+        fetchSpy
+          .mockResolvedValueOnce({
+            ok: true,
+            json: async () => ({
+              models: [
+                {
+                  name: 'models/gemini-2.5-pro',
+                  supportedGenerationMethods: ['generateContent'],
+                },
+              ],
+              nextPageToken: 'page-2',
+            }),
+          })
+          .mockResolvedValueOnce({ ok: false, status: 503 });
+
+        const result = await service.fetch('gemini', 'gemini-key');
+
+        expect(fetchSpy).toHaveBeenCalledTimes(2);
+        expect(result.map((m) => m.id)).toEqual(['gemini-2.5-pro']);
+        expect(warnSpy).toHaveBeenCalledWith('Provider gemini returned 503 from Gemini models API');
+      } finally {
+        warnSpy.mockRestore();
+      }
+    });
+
+    it('should clear the timeout and return [] when Gemini fetch rejects', async () => {
+      const clearTimeoutSpy = jest.spyOn(global, 'clearTimeout');
+      const warnSpy = jest
+        .spyOn((service as unknown as { logger: { warn: (msg: string) => void } }).logger, 'warn')
+        .mockImplementation(() => {});
+
+      try {
+        fetchSpy.mockRejectedValueOnce(new Error('network failure'));
+
+        const result = await service.fetch('gemini', 'gemini-key');
+
+        expect(result).toEqual([]);
+        expect(clearTimeoutSpy).toHaveBeenCalledTimes(1);
+        expect(warnSpy).toHaveBeenCalledWith('Failed to fetch models from gemini: network failure');
+      } finally {
+        clearTimeoutSpy.mockRestore();
+        warnSpy.mockRestore();
+      }
+    });
+
+    it('should keep collected models and clear the timeout when a later Gemini page rejects', async () => {
+      const clearTimeoutSpy = jest.spyOn(global, 'clearTimeout');
+      const warnSpy = jest
+        .spyOn((service as unknown as { logger: { warn: (msg: string) => void } }).logger, 'warn')
+        .mockImplementation(() => {});
+
+      try {
+        fetchSpy
+          .mockResolvedValueOnce({
+            ok: true,
+            json: async () => ({
+              models: [
+                {
+                  name: 'models/gemini-2.5-pro',
+                  supportedGenerationMethods: ['generateContent'],
+                },
+              ],
+              nextPageToken: 'page-2',
+            }),
+          })
+          .mockRejectedValueOnce('timeout string');
+
+        const result = await service.fetch('gemini', 'gemini-key');
+
+        expect(fetchSpy).toHaveBeenCalledTimes(2);
+        expect(result.map((m) => m.id)).toEqual(['gemini-2.5-pro']);
+        expect(clearTimeoutSpy).toHaveBeenCalledTimes(2);
+        expect(warnSpy).toHaveBeenCalledWith('Failed to fetch models from gemini: timeout string');
+      } finally {
+        clearTimeoutSpy.mockRestore();
+        warnSpy.mockRestore();
+      }
+    });
+
+    it('should abort Gemini model discovery on timeout', async () => {
+      const warnSpy = jest
+        .spyOn((service as unknown as { logger: { warn: (msg: string) => void } }).logger, 'warn')
+        .mockImplementation(() => {});
+      fetchSpy.mockImplementation(
+        (_url: string, opts: { signal: AbortSignal }) =>
+          new Promise((_resolve, reject) => {
+            opts.signal.addEventListener('abort', () => reject(new Error('aborted')));
+          }),
+      );
+
+      jest.useFakeTimers();
+      try {
+        const promise = service.fetch('gemini', 'gemini-key');
+        jest.advanceTimersByTime(6000);
+        const result = await promise;
+        expect(result).toEqual([]);
+        expect(warnSpy).toHaveBeenCalledWith('Failed to fetch models from gemini: aborted');
+      } finally {
+        jest.useRealTimers();
+        warnSpy.mockRestore();
+      }
     });
 
     it('should return [] immediately without any HTTP call when authType is subscription', async () => {
@@ -3857,5 +4069,46 @@ describe('ProviderModelFetcherService', () => {
     await service.fetch('minimax', 'api-key', 'api_key', 'https://attacker.example/v1');
 
     expect(fetchSpy).toHaveBeenCalledWith('https://api.minimax.io/v1/models', expect.anything());
+  });
+
+  /* ── requireLive: a refresh must not read a failed call as "no models" ── */
+
+  describe('requireLive', () => {
+    const reply = (status: number, body: unknown = {}) =>
+      new Response(JSON.stringify(body), { status });
+    const live = (providerId: string, authType = 'api_key') =>
+      service.fetch(providerId, 'sk-secret', authType, undefined, { requireLive: true });
+
+    it.each(['openai', 'fireworks', 'pioneer', 'kiro', 'opencode-go'])(
+      'rejects when %s refuses the request',
+      async (providerId) => {
+        fetchSpy.mockResolvedValue(reply(401));
+
+        await expect(live(providerId)).rejects.toThrow(`Could not fetch models from ${providerId}`);
+      },
+    );
+
+    it.each(['openai', 'fireworks', 'pioneer', 'kiro', 'opencode-go'])(
+      'rejects without leaking details when %s is unreachable',
+      async (providerId) => {
+        fetchSpy.mockRejectedValue(new Error('connect failed for ?key=sk-secret'));
+
+        const error = await live(providerId).catch((err: Error) => err);
+
+        expect(error).toEqual(new Error(`Could not fetch models from ${providerId}`));
+      },
+    );
+
+    it('keeps the fallback when the provider has no models endpoint', async () => {
+      fetchSpy.mockResolvedValue(reply(404));
+
+      await expect(live('openai')).resolves.toEqual([]);
+    });
+
+    it('still returns an empty list for a refused request when live data is optional', async () => {
+      fetchSpy.mockResolvedValue(reply(401));
+
+      await expect(service.fetch('openai', 'sk-secret', 'api_key')).resolves.toEqual([]);
+    });
   });
 });

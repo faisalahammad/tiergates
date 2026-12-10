@@ -1,3 +1,4 @@
+import { formatClock, formatDay, parseTimestamp } from './time-format.js';
 /**
  * Format large numbers with suffix (1.2k, 304.3k, 1.2M).
  *
@@ -49,20 +50,10 @@ export function formatTrend(pct: number): string {
  * Format a timestamp to a date + time string (e.g., Feb 27, 09:22:41).
  */
 export function formatTime(ts: string): string {
-  const normalized = ts.replace(' ', 'T');
-  const d = new Date(normalized.endsWith('Z') ? normalized : normalized + 'Z');
-  if (Number.isNaN(d.getTime())) return '—';
-  const date = d.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-  });
-  const time = d.toLocaleTimeString('en-US', {
-    hour12: false,
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  });
-  return `${date}, ${time}`;
+  const d = parseTimestamp(ts);
+  if (!d) return '—';
+  const date = formatDay(d);
+  return `${date}, ${formatClock(d, true)}`;
 }
 
 /**

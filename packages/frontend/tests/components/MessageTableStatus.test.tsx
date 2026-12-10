@@ -5,7 +5,7 @@ import type { MessageRow } from '../../src/components/message-table-types';
 
 vi.mock('@solidjs/router', () => ({
   A: (props: any) => (
-    <a href={props.href} class={props.class} title={props.title}>
+    <a href={props.href} aria-label={props['aria-label']} title={props.title}>
       {props.children}
     </a>
   ),
@@ -41,7 +41,7 @@ describe('MessageTable status labels', () => {
       error_http_status: null,
     });
 
-    const link = screen.getByText('Failed') as HTMLAnchorElement;
+    const link = screen.getByLabelText('Failed') as HTMLAnchorElement;
     expect(link.getAttribute('href')).toBe('/harnesses/demo-agent/limits');
     expect(link.getAttribute('title')).toBe('TierGates usage limit reached - open your limits');
   });

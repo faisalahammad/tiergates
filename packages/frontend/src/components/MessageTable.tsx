@@ -138,7 +138,8 @@ export default function MessageTable(props: MessageTableProps): JSX.Element {
           <For each={props.columns}>
             {(col) => <th data-col={col}>{columnHeader(col, props.showHeaderTooltips)}</th>}
           </For>
-          <Show when={props.expandable}>
+          {/* Drawer rows have no chevron cell, so no header column for it either. */}
+          <Show when={props.expandable && !props.onRowSelect}>
             <th class="msg-detail__chevron-th" />
           </Show>
         </tr>

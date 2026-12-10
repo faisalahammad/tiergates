@@ -188,7 +188,10 @@ const FreeModels: Component = () => {
           <For each={data()?.providers ?? []}>
             {(provider) => (
               <div class="panel" style="margin-bottom: 24px;">
-                <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 8px;">
+                <div
+                  class="free-models-head"
+                  style="display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 8px;"
+                >
                   <h2 style="margin: 0; font-size: var(--font-size-lg); display: flex; align-items: center; gap: 8px;">
                     {provider.logo &&
                       (() => {
@@ -215,7 +218,10 @@ const FreeModels: Component = () => {
                       })()}
                     {provider.name}
                   </h2>
-                  <div style="display: flex; gap: 8px; flex-shrink: 0;">
+                  <div
+                    class="free-models-head__actions"
+                    style="display: flex; gap: 8px; flex-shrink: 0;"
+                  >
                     <a
                       href={provider.api_key_url}
                       target="_blank"

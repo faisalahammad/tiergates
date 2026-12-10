@@ -1057,23 +1057,6 @@
   }
 }
 
-/* ── Narrow viewport: stack columns ──────────────────── */
-
-@media (max-width: 720px) {
-  .playground-recent,
-  .playground-recent--collapsed {
-    display: none;
-  }
-  .playground__columns {
-    flex-wrap: wrap;
-  }
-  .playground-column,
-  .playground__add {
-    flex: 1 1 100%;
-    min-height: 320px;
-  }
-}
-
 /* ── Recent sidebar (app-level, sibling of main-content) */
 
 .playground-recent--collapsed {
@@ -1407,4 +1390,30 @@
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* ── Narrow viewport: stack columns ──────────────────── */
+/* Keep last: the history sidebar's base rules above must not override these. */
+
+@media (max-width: 720px) {
+  .playground-recent,
+  .playground-recent--collapsed {
+    display: none;
+  }
+  .playground__columns {
+    flex-wrap: wrap;
+  }
+  .playground-column,
+  .playground__add {
+    flex: 1 1 100%;
+    min-height: 320px;
+  }
+  /* The dashboard sidebar is off-canvas here, so the fixed prompt spans the screen. */
+  .playground-prompt-wrapper,
+  .playground-prompt-wrapper--history-open {
+    left: 0;
+    right: 0;
+    bottom: 16px;
+    padding: 0 12px;
+  }
 }

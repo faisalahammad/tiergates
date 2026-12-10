@@ -359,16 +359,16 @@ describe('Account — Focus layout', () => {
     render(() => <Account />);
     expect(col('Cost').getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(col('Cost'));
-    fireEvent.click(col('Attempts'));
+    fireEvent.click(col('Cache'));
     expect(JSON.parse(localStorage.getItem('tiergates_request_columns')!)).toEqual([
       'status',
       'date',
       'model',
-      'attempts',
       'totalTokens',
+      'cache',
       'duration',
     ]);
-    for (const name of ['Status', 'Date', 'Model', 'Attempts', 'Total tokens']) {
+    for (const name of ['Status', 'Date', 'Model', 'Tokens', 'Cache']) {
       fireEvent.click(col(name));
     }
     fireEvent.click(col('Latency'));

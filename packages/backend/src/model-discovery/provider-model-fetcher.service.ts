@@ -60,6 +60,9 @@ const FIREWORKS_MODELS_URL = 'https://api.fireworks.ai/v1/accounts/fireworks/mod
 const HUGGING_FACE_MODELS_URL = 'https://router.huggingface.co/v1/models';
 const FIREWORKS_MODELS_PAGE_SIZE = 200;
 const FIREWORKS_MODELS_MAX_PAGES = 20;
+// Gemini's models.list defaults to 50 entries per page; 1000 is the maximum.
+const GEMINI_MODELS_PAGE_SIZE = 1000;
+const GEMINI_MODELS_MAX_PAGES = 20;
 const NOUS_PORTAL_MODELS_URL = 'https://inference-api.nousresearch.com/v1/models';
 const OPENCODE_GO_MODELS_URL = 'https://opencode.ai/zen/go/v1/models';
 const PIONEER_MODELS_URL = 'https://api.pioneer.ai/v1/models';
@@ -1101,6 +1104,8 @@ const OPENCODE_GO_CONTEXT_WINDOW = 200000;
 
 export interface ProviderModelFetchOptions {
   forceRefresh?: boolean;
+  /** Throw when the live model call fails, instead of returning [] for the fallbacks. */
+  requireLive?: boolean;
   /**
    * Bedrock only: the connection's last discovered models. Their CRIS profiles
    * are kept when the control plane can't be reached.
@@ -1144,7 +1149,7 @@ export class ProviderModelFetcherService {
     } else if (configKey === 'zai' && authType === 'subscription') {
       configKey = 'zai-subscription';
     } else if (configKey === 'opencode-go') {
-      return this.fetchOpencodeGoModels(apiKey, options?.forceRefresh === true);
+      return this.fetchOpencodeGoModels(apiKey, options);
     } else if (configKey === 'cline-pass') {
       return this.fetchClinePassKnownModels();
     } else if (configKey === 'gemini' && authType === 'subscription') {
@@ -1153,7 +1158,7 @@ export class ProviderModelFetcherService {
       // models from the OpenRouter cache instead.
       return [];
     } else if (configKey === 'kiro') {
-      return this.fetchKiroModels(apiKey);
+      return this.fetchKiroModels(apiKey, options);
     }
     const config = PROVIDER_CONFIGS[configKey];
     if (!config) {
@@ -1162,13 +1167,16 @@ export class ProviderModelFetcherService {
     }
 
     if (configKey === 'fireworks') {
-      return this.fetchFireworksModels(config, apiKey, providerId);
+      return this.fetchFireworksModels(config, apiKey, providerId, options);
     }
     if (configKey === 'pioneer') {
-      return this.fetchPioneerModels(config, apiKey, providerId, authType);
+      return this.fetchPioneerModels(config, apiKey, providerId, authType, options);
     }
 
     let url = typeof config.endpoint === 'function' ? config.endpoint(apiKey) : config.endpoint;
+    if (configKey === 'gemini') {
+      return this.fetchGeminiModels(url, config, apiKey, providerId);
+    }
     if (endpointOverride && configKey === 'minimax') {
       const minimaxBaseUrl = normalizeProviderBaseUrl(endpointOverride);
       if (minimaxBaseUrl === MINIMAX_BASE_URLS.global || minimaxBaseUrl === MINIMAX_BASE_URLS.cn) {
@@ -1218,7 +1226,7 @@ export class ProviderModelFetcherService {
       // the same region (the Mantle host is `bedrock-mantle.<region>.api.aws`).
       const region = new URL(url).hostname.split('.')[1];
       const [mantleModels, crisProfiles] = await Promise.all([
-        this.fetchModelList(url, headers, config, apiKey, providerId, configKey),
+        this.fetchModelList(url, headers, config, apiKey, providerId, configKey, options),
         this.fetchBedrockCrisProfiles(apiKey, region, providerId, options?.previousModels ?? []),
       ]);
       // Mantle stays the primary source: when it returns nothing, discovery
@@ -1229,7 +1237,23 @@ export class ProviderModelFetcherService {
       return [...mantleModels, ...crisProfiles.filter((profile) => !mantleIds.has(profile.id))];
     }
 
-    return this.fetchModelList(url, headers, config, apiKey, providerId, configKey);
+    return this.fetchModelList(url, headers, config, apiKey, providerId, configKey, options);
+  }
+
+  /**
+   * `[]` lets discovery fall back to the catalogs. With `requireLive`, a refused
+   * or unreachable call throws instead. 404 means the provider has no models
+   * endpoint, so the fallback stays right.
+   */
+  private unavailable(
+    providerId: string,
+    options?: ProviderModelFetchOptions,
+    status?: number,
+  ): DiscoveredModel[] {
+    if (options?.requireLive && status !== 404) {
+      throw new Error(`Could not fetch models from ${providerId}`);
+    }
+    return [];
   }
 
   private async fetchModelList(
@@ -1239,6 +1263,7 @@ export class ProviderModelFetcherService {
     apiKey: string,
     providerId: string,
     configKey: string,
+    options?: ProviderModelFetchOptions,
   ): Promise<DiscoveredModel[]> {
     try {
       const controller = new AbortController();
@@ -1254,7 +1279,7 @@ export class ProviderModelFetcherService {
         this.logger.warn(
           `Provider ${providerId} returned ${res.status} from ${url.replace(apiKey, '***')}`,
         );
-        return [];
+        return this.unavailable(providerId, options, res.status);
       }
 
       const body = await res.json();
@@ -1262,7 +1287,7 @@ export class ProviderModelFetcherService {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       this.logger.warn(`Failed to fetch models from ${providerId}: ${message}`);
-      return [];
+      return this.unavailable(providerId, options);
     }
   }
 
@@ -1307,6 +1332,7 @@ export class ProviderModelFetcherService {
     config: FetcherConfig,
     apiKey: string,
     providerId: string,
+    options?: ProviderModelFetchOptions,
   ): Promise<DiscoveredModel[]> {
     const headers = config.buildHeaders(apiKey);
     const all: DiscoveredModel[] = [];
@@ -1335,7 +1361,7 @@ export class ProviderModelFetcherService {
 
         if (!res.ok) {
           this.logger.warn(`Provider ${providerId} returned ${res.status} from ${url}`);
-          return [];
+          return this.unavailable(providerId, options, res.status);
         }
 
         const body = await res.json();
@@ -1355,8 +1381,71 @@ export class ProviderModelFetcherService {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       this.logger.warn(`Failed to fetch models from ${providerId}: ${message}`);
-      return [];
+      return this.unavailable(providerId, options);
     }
+  }
+
+  private async fetchGeminiModels(
+    baseUrl: string,
+    config: FetcherConfig,
+    apiKey: string,
+    providerId: string,
+  ): Promise<DiscoveredModel[]> {
+    const headers = config.buildHeaders(apiKey);
+    // Collect raw entries from every page and parse them once, so the
+    // alias/versioned-variant deduplication in parseGemini sees the full list.
+    const entries: unknown[] = [];
+    let pageToken: string | undefined;
+    let pageCount = 0;
+    const seenPageTokens = new Set<string>();
+
+    try {
+      do {
+        if (pageToken) {
+          if (seenPageTokens.has(pageToken)) {
+            this.logger.warn(`Stopping Gemini model pagination after repeated token`);
+            break;
+          }
+          seenPageTokens.add(pageToken);
+        }
+
+        const url = new URL(baseUrl);
+        url.searchParams.set('pageSize', String(GEMINI_MODELS_PAGE_SIZE));
+        if (pageToken) url.searchParams.set('pageToken', pageToken);
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+        let res: Response;
+        try {
+          res = await fetch(url.toString(), { headers, signal: controller.signal });
+        } finally {
+          clearTimeout(timeout);
+        }
+        pageCount += 1;
+
+        if (!res.ok) {
+          this.logger.warn(`Provider ${providerId} returned ${res.status} from Gemini models API`);
+          break;
+        }
+
+        const body = (await res.json()) as { models?: unknown; nextPageToken?: unknown };
+        if (Array.isArray(body?.models)) entries.push(...body.models);
+        const nextPageToken = body?.nextPageToken;
+        pageToken =
+          typeof nextPageToken === 'string' && nextPageToken.length > 0 ? nextPageToken : undefined;
+        if (pageToken && pageCount >= GEMINI_MODELS_MAX_PAGES) {
+          this.logger.warn(
+            `Stopping Gemini model pagination after ${GEMINI_MODELS_MAX_PAGES} pages`,
+          );
+          pageToken = undefined;
+        }
+      } while (pageToken);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.warn(`Failed to fetch models from ${providerId}: ${message}`);
+    }
+
+    if (entries.length === 0) return [];
+    return filterNonChatModels(config.parse({ models: entries }, providerId), 'gemini');
   }
 
   private buildFireworksModelsUrl(pageToken?: string): string {
@@ -1373,6 +1462,7 @@ export class ProviderModelFetcherService {
     apiKey: string,
     providerId: string,
     authType?: string,
+    options?: ProviderModelFetchOptions,
   ): Promise<DiscoveredModel[]> {
     const headers = config.buildHeaders(apiKey, authType);
     try {
@@ -1389,7 +1479,7 @@ export class ProviderModelFetcherService {
         this.logger.warn(
           `Provider ${providerId} returned ${res.status} from ${PIONEER_MODELS_URL}`,
         );
-        return [];
+        return this.unavailable(providerId, options, res.status);
       }
 
       const models = config.parse(await res.json(), providerId);
@@ -1398,7 +1488,7 @@ export class ProviderModelFetcherService {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       this.logger.warn(`Failed to fetch models from ${providerId}: ${message}`);
-      return [];
+      return this.unavailable(providerId, options);
     }
   }
 
@@ -1423,14 +1513,17 @@ export class ProviderModelFetcherService {
 
   private async fetchOpencodeGoModels(
     apiKey: string,
-    forceRefresh = false,
+    options?: ProviderModelFetchOptions,
   ): Promise<DiscoveredModel[]> {
-    const live = await this.fetchOpencodeGoLiveModels(apiKey);
+    const live = await this.fetchOpencodeGoLiveModels(apiKey, options);
     if (live.length > 0) return live;
-    return this.fetchOpencodeGoDocsCatalog(forceRefresh);
+    return this.fetchOpencodeGoDocsCatalog(options?.forceRefresh === true);
   }
 
-  private async fetchOpencodeGoLiveModels(apiKey: string): Promise<DiscoveredModel[]> {
+  private async fetchOpencodeGoLiveModels(
+    apiKey: string,
+    options?: ProviderModelFetchOptions,
+  ): Promise<DiscoveredModel[]> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     try {
@@ -1440,7 +1533,7 @@ export class ProviderModelFetcherService {
       });
       if (!res.ok) {
         this.logger.warn(`OpenCode Go returned ${res.status} from ${OPENCODE_GO_MODELS_URL}`);
-        return [];
+        return this.unavailable('opencode-go', options, res.status);
       }
 
       const body = await res.json();
@@ -1462,7 +1555,7 @@ export class ProviderModelFetcherService {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       this.logger.warn(`Failed to fetch OpenCode Go models: ${message}`);
-      return [];
+      return this.unavailable('opencode-go', options);
     } finally {
       clearTimeout(timeout);
     }
@@ -1486,7 +1579,10 @@ export class ProviderModelFetcherService {
     }));
   }
 
-  private async fetchKiroModels(apiKey: string): Promise<DiscoveredModel[]> {
+  private async fetchKiroModels(
+    apiKey: string,
+    options?: ProviderModelFetchOptions,
+  ): Promise<DiscoveredModel[]> {
     const models: DiscoveredModel[] = [];
     let nextToken: string | undefined;
 
@@ -1512,7 +1608,7 @@ export class ProviderModelFetcherService {
 
         if (!res.ok) {
           this.logger.warn(`Provider kiro returned ${res.status} from ${KIRO_BASE_URL}`);
-          return [];
+          return this.unavailable('kiro', options, res.status);
         }
 
         const body = await res.json();
@@ -1532,7 +1628,7 @@ export class ProviderModelFetcherService {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       this.logger.warn(`Failed to fetch models from kiro: ${message}`);
-      return [];
+      return this.unavailable('kiro', options);
     }
   }
 

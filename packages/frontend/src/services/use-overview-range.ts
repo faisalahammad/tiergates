@@ -1,5 +1,5 @@
 import { createSignal } from 'solid-js';
-import { COMPACT_COLUMNS } from '../components/message-table-types.js';
+import { REQUEST_COLUMNS } from '../components/message-table-types.js';
 
 export const RANGE_STORAGE_KEY = 'manifest_chart_range';
 export const VALID_RANGES = new Set(['24h', '7d', '30d', '90d', '365d']);
@@ -29,6 +29,6 @@ export function useOverviewRange(options?: { markUserSelected?: () => void }) {
  * stay stable, though the column set is now the same everywhere.
  */
 export function useOverviewColumns() {
-  const columns = () => COMPACT_COLUMNS;
+  const columns = () => REQUEST_COLUMNS;
   return { columns };
 }

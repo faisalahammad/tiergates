@@ -390,6 +390,12 @@ Then enable it per harness under **Settings**.
 
 <a id="mcp-server"></a>
 
+### Model deprecation notes
+
+Off by default. Set `MODEL_DEPRECATIONS_URL` to a model deprecation catalogue to
+get warnings for models that are deprecated or about to shut down. See
+[the Docker image notes](../docker/DOCKER_README.md#model-deprecation-notes).
+
 ## 13. MCP server
 
 TierGates serves a remote MCP server at `/api/v1/mcp`, for example `https://ai.example.com/api/v1/mcp`. Add that URL to your MCP client and sign in when it asks. It needs an HTTPS `BETTER_AUTH_URL` (plain HTTP works only on `localhost`). Set `MCP_ENABLED=false` to turn it off.

@@ -959,7 +959,7 @@ export class ProxyFallbackService {
   async tryForwardToProvider(opts: ForwardProviderOptions): Promise<ForwardResult> {
     const cooldown = this.getActiveRateLimitCooldown(opts);
     if (cooldown) {
-      return this.buildRateLimitCooldownForward(opts, cooldown);
+      return await this.buildRateLimitCooldownForward(opts, cooldown);
     }
     const rejectedUntil = this.credentialRejections.rejectedUntil(
       this.credentialRef(opts, opts.apiKey),
@@ -1128,14 +1128,32 @@ export class ProxyFallbackService {
     return expiresAt;
   }
 
-  private buildRateLimitCooldownForward(
+  private async buildRateLimitCooldownForward(
     opts: ForwardProviderOptions,
     expiresAt: number,
-  ): ForwardResult {
+  ): Promise<ForwardResult> {
     const message =
       `Provider route temporarily cooling down after an upstream 429: ` +
-      `${opts.provider}/${opts.model}`;
+      (await this.describeRoute(opts));
     return this.buildLocalSkipForward(opts, 429, message, expiresAt);
+  }
+
+  /** `Name/model` (plus the key label) for a local-skip message; custom ids become names. */
+  private async describeRoute(opts: ForwardProviderOptions): Promise<string> {
+    let provider = opts.provider;
+    let model = opts.model;
+    if (CustomProviderService.isCustom(provider)) {
+      const row = opts.tenantId
+        ? await this.customProviderRepo.findOne({
+            where: { id: CustomProviderService.extractId(provider), tenant_id: opts.tenantId },
+          })
+        : null;
+      provider = row?.name ?? 'Deleted custom provider';
+      const prefix = `custom:${CustomProviderService.extractId(opts.provider)}/`;
+      if (model.startsWith(prefix)) model = model.slice(prefix.length);
+    }
+    const key = opts.providerKeyLabel ? ` (API key "${opts.providerKeyLabel}")` : '';
+    return `${provider}/${model}${key}`;
   }
 
   private buildCredentialRejectedForward(

@@ -409,6 +409,7 @@ sets this automatically).
 | `SENTRY_DSN`                       | No          | unset                               | Opt-in error monitoring. Sentry is not initialised unless set                                                                                                                                              |
 | `MANIFEST_TELEMETRY_DISABLED`      | No          | `1` in the compose file             | Set `0`, plus `TELEMETRY_ENDPOINT`, to send anonymous usage reports                                                                                                                                        |
 | `TELEMETRY_ENDPOINT`               | No          | unset                               | Your own collector. Nothing is sent while it is unset                                                                                                                                                      |
+| `MODEL_DEPRECATIONS_URL`           | No          | unset                               | JSON catalogue of deprecated models. Nothing is fetched while it is unset                                                                                                                                  |
 | `AUTOFIX_GLOBAL_ENABLED`           | No          | unset (off)                         | Set `true` to allow Autofix, which sends failing requests to Manifest's healing service                                                                                                                    |
 
 `NODE_ENV` and `SEED_DATA` are deliberately fixed by the compose file and are
@@ -417,6 +418,27 @@ refuses to run under `NODE_ENV=production` regardless of `SEED_DATA`. Use the
 first-run setup wizard to create your admin account.
 
 Every variable is listed in [`docker-compose.yml`](https://github.com/faisalahammad/tiergates/blob/main/docker/docker-compose.yml).
+
+## Model deprecation notes
+
+Off by default. Set `MODEL_DEPRECATIONS_URL` in `.env` to a model deprecation
+catalogue, then restart. The dashboard then marks the models a provider has
+deprecated or scheduled for shutdown, and its notification bell lists the ones a
+harness still routes to once the shutdown is close or has passed.
+
+The catalogue is one JSON file, read when TierGates starts and about once a day
+after that. The request is a plain `GET`. Later requests add an `If-None-Match`
+header so an unchanged file is not downloaded again. It carries no install ID, no
+model names, no provider list and no credentials: the whole catalogue is
+downloaded and compared with your routing inside your install. Nothing is written
+to the database, and no email is sent.
+
+Manifest, the upstream project, publishes a catalogue at
+`https://manifest.build/models/catalog.json`. If you use it, Manifest sees your
+server's IP address on each request, and the warnings in the dashboard link to
+pages on `manifest.build`. A copy that you host stops the requests to Manifest,
+but its warnings still link to the `url` fields in the file. Change those fields
+too if the links must not point to `manifest.build`.
 
 ## Anonymous usage telemetry
 

@@ -20,8 +20,8 @@ import MultiSelect, { type MultiSelectOption } from '../components/MultiSelect.j
 import { getProviders as getProviderConnections } from '../services/api/providers.js';
 import SetupModal from '../components/SetupModal.jsx';
 import {
-  DETAILED_COLUMNS,
-  type MessageColumnKey,
+  REQUEST_COLUMNS,
+  withAgentColumn,
   type MessageRow,
 } from '../components/message-table-types.js';
 import ChecklistMenu from '../components/ChecklistMenu.jsx';
@@ -150,7 +150,7 @@ const MessageLog: Component = () => {
   const focus = () => uiStyle() === 'focus';
   const [visibleColumns, setVisibleColumns] = createSignal(loadRequestColumns());
   const toggleColumn = (key: string, show: boolean) => {
-    const next = DETAILED_COLUMNS.filter((c) => (c === key ? show : visibleColumns().includes(c)));
+    const next = REQUEST_COLUMNS.filter((c) => (c === key ? show : visibleColumns().includes(c)));
     // Keep at least one column so the table never renders empty.
     if (next.length === 0) return;
     setVisibleColumns(next);
@@ -160,15 +160,12 @@ const MessageLog: Component = () => {
     saveRequestColumns(null);
     setVisibleColumns(loadRequestColumns());
   };
-  const columns = (): MessageColumnKey[] => {
+  const columns = () => {
     const base = focus()
-      ? DETAILED_COLUMNS.filter((c) => visibleColumns().includes(c))
-      : DETAILED_COLUMNS;
-    if (params.agentName) return base;
-    // Global Messages spans every harness, so show which harness each row belongs to.
-    const at = base.indexOf('model');
-    if (at < 0) return [...base, 'agent'];
-    return [...base.slice(0, at), 'agent' as const, ...base.slice(at)];
+      ? REQUEST_COLUMNS.filter((c) => visibleColumns().includes(c))
+      : REQUEST_COLUMNS;
+    // Global Requests spans every harness, so show which harness each row belongs to.
+    return params.agentName ? base : withAgentColumn(base);
   };
   const [moreFiltersOpen, setMoreFiltersOpen] = createSignal(false);
   // Seed from ?agent= (set by AgentMessagesRedirect) so "View more" on a
@@ -895,7 +892,9 @@ const MessageLog: Component = () => {
                 label="Columns"
                 menuLabel="Request columns"
                 items={REQUEST_COLUMN_CHOICES}
-                checked={(key) => visibleColumns().includes(key as MessageColumnKey)}
+                checked={(key) =>
+                  visibleColumns().includes(key as (typeof REQUEST_COLUMNS)[number])
+                }
                 onToggle={toggleColumn}
                 onReset={resetColumns}
               />

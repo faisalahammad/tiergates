@@ -572,7 +572,6 @@ describe('Overview', () => {
     const { container } = render(() => <Overview />);
     await vi.waitFor(() => {
       expect(container.textContent).toContain('Recent Requests');
-      expect(container.textContent).toContain('msg-1234');
       expect(container.textContent).toContain('gpt-4o');
     });
   });
@@ -778,9 +777,9 @@ describe('Overview', () => {
       mockGetOverview.mockResolvedValue(dataWithError);
       const { container } = render(() => <Overview />);
       await vi.waitFor(() => {
-        const badge = container.querySelector('.status-badge--error');
+        const badge = container.querySelector('.status-icon--failed');
         expect(badge).not.toBeNull();
-        expect(badge!.textContent).toContain('Failed');
+        expect(badge!.getAttribute('aria-label')).toBe('Failed');
       });
       expect(container.querySelector('.status-badge-tooltip')).toBeNull();
     });
@@ -1318,9 +1317,9 @@ describe('Overview', () => {
       // Status is now binary: any non-ok row is "Failed" (with an origin
       // descriptor); fallback_error is no longer its own pill.
       expect(container.querySelector('.status-badge--fallback_error')).toBeNull();
-      const badge = container.querySelector('.status-badge--error');
+      const badge = container.querySelector('.status-icon--failed');
       expect(badge).not.toBeNull();
-      expect(badge!.textContent).toContain('Failed');
+      expect(badge!.getAttribute('aria-label')).toBe('Failed');
     });
   });
 

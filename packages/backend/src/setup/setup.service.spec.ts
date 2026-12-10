@@ -46,6 +46,22 @@ describe('SetupService', () => {
     jest.clearAllMocks();
   });
 
+  describe('getTimeFormat', () => {
+    it.each([
+      [[{ time_format: '12h' }], '12h'],
+      [[{ time_format: '24h' }], '24h'],
+      [[], '24h'],
+    ])('reads %j as %s', async (rows, expected) => {
+      ds.query.mockResolvedValue(rows);
+      await expect(service.getTimeFormat()).resolves.toBe(expected);
+    });
+
+    it('falls back to the 24-hour clock when the read fails', async () => {
+      ds.query.mockRejectedValue(new Error('no table'));
+      await expect(service.getTimeFormat()).resolves.toBe('24h');
+    });
+  });
+
   describe('isSignUpEnabled', () => {
     const originalMode = process.env['MANIFEST_MODE'];
     beforeEach(() => {

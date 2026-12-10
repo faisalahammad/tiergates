@@ -7,15 +7,13 @@ import {
   ModelCell,
   AgentCell,
   StatusCell,
-  AttemptsCell,
-  SelfHealCell,
 } from '../../src/components/message-table-cells';
 import { fireEvent } from '@solidjs/testing-library';
 import type { MessageRow } from '../../src/components/message-table-types';
 
 vi.mock('@solidjs/router', () => ({
   A: (props: any) => (
-    <a href={props.href} class={props.class}>
+    <a href={props.href} class={props.class} aria-label={props['aria-label']}>
       {props.children}
     </a>
   ),
@@ -101,85 +99,41 @@ describe('AutofixIcon', () => {
   });
 });
 
-describe('AttemptsCell', () => {
+describe('StatusCell recovery marks', () => {
   function renderCell(row: MessageRow) {
     return render(() => (
       <table>
         <tbody>
-          <tr>{AttemptsCell(row)}</tr>
+          <tr>{StatusCell(row)}</tr>
         </tbody>
       </table>
     ));
   }
 
-  it('renders just the attempt count (no icons) for a row with autofix_applied', () => {
-    const { container } = renderCell(baseRow({ attempt_count: 2, autofix_applied: true }));
-    expect(container.querySelector('td')!.textContent).toContain('2');
-    // Icons moved to SelfHealCell
-    expect(container.querySelector('[title="Autofix"]')).toBeNull();
-  });
-
-  it('renders just the attempt count (no icons) when fallback_from_model is set', () => {
-    const { container } = renderCell(baseRow({ fallback_from_model: 'gpt-4o', attempt_count: 2 }));
-    expect(container.querySelector('td')!.textContent).toContain('2');
-    // Icons moved to SelfHealCell
-    expect(container.querySelector('[title="Fallback"]')).toBeNull();
-  });
-
-  it('renders only the count with no badges when neither autofix nor fallback applies', () => {
-    const { container } = renderCell(baseRow({ attempt_count: 1 }));
-    expect(container.querySelector('[title]')).toBeNull();
-    expect(container.querySelector('td')!.textContent).toContain('1');
-  });
-});
-
-describe('SelfHealCell', () => {
-  function renderCell(row: MessageRow) {
-    return render(() => (
-      <table>
-        <tbody>
-          <tr>{SelfHealCell(row)}</tr>
-        </tbody>
-      </table>
-    ));
-  }
-
-  it('renders a dash when neither autofix nor fallback applies', () => {
+  it('shows no mark when nothing was recovered', () => {
     const { container } = renderCell(baseRow());
-    expect(container.querySelector('td')!.textContent).toContain('\u2014');
-    expect(container.querySelector('[title]')).toBeNull();
+    expect(container.querySelector('.status-mark')).toBeNull();
   });
 
-  it('renders a key failover badge when a key of the request was retried', () => {
-    const { container } = renderCell(baseRow({ key_failover: true }));
-    const badge = container.querySelector('[title^="Key failover"]') as HTMLElement;
-    expect(badge).not.toBeNull();
-    expect(badge.querySelector('.key-failover-icon')).not.toBeNull();
-    expect(badge.textContent).toContain('key failover');
+  it.each([
+    [{ autofix_applied: true }, 'Autofix', '.autofix-icon'],
+    [{ fallback_from_model: 'gpt-4o' }, 'Fallback', '.fallback-icon'],
+    [{ key_failover: true }, 'Key failover', '.key-failover-icon'],
+  ])('marks %o with an icon', (row, label, icon) => {
+    const { container } = renderCell(baseRow(row));
+    const mark = container.querySelector(`[aria-label="${label}"]`)!;
+    expect(mark.querySelector(icon)).not.toBeNull();
+    expect(mark.textContent).toBe('');
   });
 
-  it('renders autofix badge with icon and text when autofix_applied', () => {
-    const { container } = renderCell(baseRow({ autofix_applied: true }));
-    const badge = container.querySelector('[title="Autofix"]') as HTMLElement;
-    expect(badge).not.toBeNull();
-    expect(badge.className).toContain('trigger-badge--autofix');
-    expect(badge.textContent).toContain('autofix');
-  });
-
-  it('renders fallback badge with icon and text when fallback_from_model is set', () => {
-    const { container } = renderCell(baseRow({ fallback_from_model: 'gpt-4o' }));
-    const badge = container.querySelector('[title="Fallback"]') as HTMLElement;
-    expect(badge).not.toBeNull();
-    expect(badge.className).toContain('trigger-badge--fallback');
-    expect(badge.textContent).toContain('fallback');
-  });
-
-  it('renders both badges when both autofix and fallback apply', () => {
+  it('shows both marks and the attempt count in the title', () => {
     const { container } = renderCell(
-      baseRow({ autofix_applied: true, fallback_from_model: 'gpt-4o' }),
+      baseRow({ autofix_applied: true, fallback_from_model: 'gpt-4o', attempt_count: 3 }),
     );
-    expect(container.querySelector('[title="Autofix"]')).not.toBeNull();
-    expect(container.querySelector('[title="Fallback"]')).not.toBeNull();
+    expect(container.querySelectorAll('.status-mark').length).toBe(2);
+    expect(container.querySelector('.status-icon')!.getAttribute('title')).toBe(
+      'Success \u00b7 3 attempts',
+    );
   });
 });
 
@@ -209,128 +163,43 @@ describe('AgentCell', () => {
   });
 });
 
-describe('StatusCell merged pill', () => {
+describe('StatusCell failure causes', () => {
   function renderCell(row: MessageRow) {
     return render(() => (
       <table>
         <tbody>
-          <tr>{StatusCell(row, undefined)}</tr>
+          <tr>{StatusCell(row)}</tr>
         </tbody>
       </table>
     ));
   }
 
-  function onlyBadge(container: HTMLElement) {
-    const badges = container.querySelectorAll('.status-badge');
-    // Exactly ONE pill per cell — the whole point of the merge.
-    expect(badges.length).toBe(1);
-    return badges[0]!;
-  }
-
-  it('renders a provider error as a plain "Failed" pill with the cause as title', () => {
-    const { container } = renderCell(
-      baseRow({ status: 'error', error_message: 'boom', error_origin: 'provider' }),
-    );
-    const badge = onlyBadge(container);
-    expect(badge.textContent).toContain('Failed');
-    expect(badge.getAttribute('title')).toBe('Provider');
-    expect(badge.className).toContain('status-badge--error');
-  });
-
-  it('carries a transport error cause in the pill title', () => {
-    const { container } = renderCell(
-      baseRow({ status: 'error', error_message: 'net', error_origin: 'transport' }),
-    );
-    const badge = onlyBadge(container);
-    expect(badge.textContent).toContain('Failed');
-    expect(badge.getAttribute('title')).toBe('Transport');
-  });
-
-  it('titles a malformed caller body "Bad request", not "Provider"', () => {
-    const { container } = renderCell(
-      baseRow({
-        status: 'error',
-        error_message: '[🦚 TierGates M300] `messages` array is required.',
-        error_origin: 'request',
-        error_class: 'invalid_request',
-      }),
-    );
-    const badge = onlyBadge(container);
-    expect(badge.textContent).toContain('Failed');
-    expect(badge.getAttribute('title')).toBe('Bad request');
-    // `request` is not a policy origin, so no limits link is rendered.
-    expect(container.querySelector('a')).toBeNull();
-  });
-
-  it('renders a provider rate limit as plain "Failed" with no limits link', () => {
-    const { container } = renderCell(
-      baseRow({ status: 'rate_limited', error_message: 'rl', error_origin: 'provider' }),
-    );
-    expect(container.querySelector('a')).toBeNull();
-    expect(onlyBadge(container).getAttribute('title')).toBe('Provider');
-  });
-
-  it('renders a non-ok fallback_error row as a plain "Failed" pill', () => {
-    // fallback_error is no longer a distinct status pill — anything that isn't
-    // `ok` is a failure, and the fallback itself is surfaced in the Trigger column.
-    const { container } = renderCell(
-      baseRow({ status: 'fallback_error', error_message: 'overloaded', error_origin: 'provider' }),
-    );
-    const badge = onlyBadge(container);
-    expect(badge.textContent).toContain('Failed');
-    expect(badge.getAttribute('title')).toBe('Provider');
-    expect(badge.className).toContain('status-badge--error');
-  });
-
-  it('renders a successful row as a single "Success" pill (no descriptor)', () => {
-    const { container } = renderCell(baseRow({ status: 'ok' }));
-    const badge = onlyBadge(container);
-    expect(badge.textContent!.trim()).toBe('Success');
-    expect(container.querySelector('a')).toBeNull();
-  });
-
   it.each([
-    ['pending', 'Pending'],
-    ['cancelled', 'Cancelled'],
-  ])('renders %s as a neutral outcome', (status, label) => {
-    const { container } = renderCell(baseRow({ status }));
-    const badge = onlyBadge(container);
-    expect(badge.textContent!.trim()).toBe(label);
-    expect(badge.className).toContain('status-badge--neutral');
-    expect(badge.className).not.toContain('status-badge--error');
+    ['provider', 'Failed: Provider'],
+    ['transport', 'Failed: Transport'],
+    ['request', 'Failed: Bad request'],
+    ['mystery', 'Failed'],
+  ])('carries the %s cause in the title', (origin, title) => {
+    const { container, getByRole } = renderCell(baseRow({ status: 'error', error_origin: origin }));
+    expect(getByRole('img', { name: 'Failed' }).getAttribute('title')).toBe(title);
+    expect(container.querySelector('a')).toBeNull();
   });
 
-  it("merges a TierGates limit into one red 'Failed' pill linking to its agent's limits", () => {
-    const { container } = renderCell(
-      baseRow({
-        agent_name: 'billing-bot',
-        status: 'error',
-        error_message: 'Usage limit exceeded',
-        error_origin: 'policy',
-        error_class: 'limit_exceeded',
-      }),
+  it("links a TierGates limit to its agent's limits", () => {
+    const { getByRole } = renderCell(
+      baseRow({ agent_name: 'billing-bot', status: 'error', error_origin: 'policy' }),
     );
-    const link = container.querySelector('a');
-    expect(link).not.toBeNull();
-    expect(link!.getAttribute('href')).toContain('/harnesses/billing-bot/limits');
-    expect(link!.textContent).toContain('Failed');
-    expect(link!.className).toContain('status-badge--error');
-    expect(container.querySelectorAll('a').length).toBe(1);
+    const link = getByRole('link', { name: 'Failed' });
+    expect(link.getAttribute('href')).toContain('/harnesses/billing-bot/limits');
+    expect(link.querySelector('svg')).not.toBeNull();
   });
 
-  it('renders a TierGates limit with no agent as the pill without a link', () => {
-    const { container } = renderCell(
-      baseRow({
-        agent_name: null,
-        status: 'error',
-        error_message: 'Usage limit exceeded',
-        error_origin: 'policy',
-        error_class: 'limit_exceeded',
-      }),
+  it('shows a TierGates limit with no agent without a link', () => {
+    const { container, getByRole } = renderCell(
+      baseRow({ agent_name: null, status: 'error', error_origin: 'policy' }),
     );
     expect(container.querySelector('a')).toBeNull();
-    expect(onlyBadge(container).textContent).toContain('Failed');
-    expect(onlyBadge(container).getAttribute('title')).toBe('Custom limit');
+    expect(getByRole('img', { name: 'Failed' }).getAttribute('title')).toBe('Failed: Custom limit');
   });
 });
 

@@ -54,8 +54,8 @@ import { RoutingModule } from '../src/routing/routing.module';
 import { PlaygroundModule } from '../src/playground/playground.module';
 import { CommonModule } from '../src/common/common.module';
 import { SetupModule } from '../src/setup/setup.module';
-import { WaitlistModule } from '../src/waitlist/waitlist.module';
 import { CrmMetricsModule } from '../src/crm-metrics/crm-metrics.module';
+import { ModelDeprecationsModule } from '../src/model-deprecations/model-deprecations.module';
 import { ProviderModelFetcherService } from '../src/model-discovery/provider-model-fetcher.service';
 import {
   bodyParserErrorHandler,
@@ -258,6 +258,10 @@ export async function createTestApp(options: CreateTestAppOptions = {}): Promise
   process.env['NODE_ENV'] = 'test';
   process.env['BETTER_AUTH_SECRET'] =
     process.env['BETTER_AUTH_SECRET'] ?? 'test-secret-for-e2e-at-least-32chars!!';
+  // No e2e run should download a model deprecation catalogue. Empty rather than
+  // deleted, so ConfigModule cannot restore it from a local .env file. A spec
+  // that needs one sets the URL and loads a fixture.
+  process.env['MODEL_DEPRECATIONS_URL'] = '';
   const restoreFetch = stubOpenRouterPricingFetch();
 
   try {
@@ -278,8 +282,8 @@ export async function createTestApp(options: CreateTestAppOptions = {}): Promise
         RoutingModule,
         PlaygroundModule,
         SetupModule,
-        WaitlistModule,
         CrmMetricsModule,
+        ModelDeprecationsModule,
       ],
       providers: [{ provide: APP_GUARD, useClass: MockSessionGuard }],
     })

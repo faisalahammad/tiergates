@@ -83,6 +83,7 @@ export function useChartLifecycle<T>(opts: UseChartLifecycleOptions<T>): void {
   });
 }
 
+import { formatClock } from './time-format.js';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export function createFormatLegendTimestamp(
@@ -95,9 +96,7 @@ export function createFormatLegendTimestamp(
     const mon = MONTHS[d.getMonth()]!;
     const day = d.getDate();
     if (multiDay) return `${mon} ${day}`;
-    const hh = String(d.getHours()).padStart(2, '0');
-    const mm = String(d.getMinutes()).padStart(2, '0');
-    return `${mon} ${day}, ${hh}:${mm}`;
+    return `${mon} ${day}, ${formatClock(d)}`;
   };
 }
 
@@ -203,9 +202,7 @@ export function fillDailyGaps<T extends Record<string, unknown>>(
 export function formatAxisTimestamp(epochSec: number, range: string): string {
   const d = new Date(epochSec * 1000);
   if (INTRADAY_RANGES.has(range)) {
-    const hh = String(d.getHours()).padStart(2, '0');
-    const mm = String(d.getMinutes()).padStart(2, '0');
-    return `${hh}:${mm}`;
+    return formatClock(d);
   }
   const mon = MONTHS[d.getMonth()]!;
   const day = d.getDate();

@@ -1,18 +1,31 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import type { TimeFormat } from 'manifest-shared';
 import { InstallMetadata } from '../entities/install-metadata.entity';
 import { isSelfHosted } from '../common/utils/detect-self-hosted';
 import { InstallIdService, SINGLETON_ID } from '../telemetry/install-id.service';
+import { ProxyLimits, proxyLimitDefaults } from '../routing/proxy/proxy-rate-limiter';
 
 export interface InstanceSettings {
   signupEnabled: boolean;
   /** Days to keep Requests and Provider Attempts; null keeps them forever. */
   logRetentionDays: number | null;
+  timeFormat: TimeFormat;
+  /** Saved gateway limits (M203, M201, M202); null uses `proxyLimitDefaults`. */
+  concurrencyMax: number | null;
+  rateMaxRequests: number | null;
+  ipRateMaxRequests: number | null;
+  /** What each limit is when nothing is saved: the env var or the built-in default. */
+  proxyLimitDefaults: ProxyLimits;
 }
 
 export interface InstanceSettingsPatch {
   signupEnabled?: boolean;
   logRetentionDays?: number | null;
+  timeFormat?: TimeFormat;
+  concurrencyMax?: number | null;
+  rateMaxRequests?: number | null;
+  ipRateMaxRequests?: number | null;
 }
 
 /**
@@ -60,6 +73,11 @@ export class InstanceSettingsService {
     return {
       signupEnabled: row.signup_enabled !== false,
       logRetentionDays: row.log_retention_days ?? null,
+      timeFormat: row.time_format ?? '24h',
+      concurrencyMax: row.proxy_concurrency_max ?? null,
+      rateMaxRequests: row.proxy_rate_max_requests ?? null,
+      ipRateMaxRequests: row.proxy_ip_rate_max_requests ?? null,
+      proxyLimitDefaults: proxyLimitDefaults(),
     };
   }
 
@@ -68,6 +86,13 @@ export class InstanceSettingsService {
     const changes: Partial<InstallMetadata> = {};
     if (patch.signupEnabled !== undefined) changes.signup_enabled = patch.signupEnabled;
     if (patch.logRetentionDays !== undefined) changes.log_retention_days = patch.logRetentionDays;
+    if (patch.timeFormat !== undefined) changes.time_format = patch.timeFormat;
+    if (patch.concurrencyMax !== undefined) changes.proxy_concurrency_max = patch.concurrencyMax;
+    if (patch.rateMaxRequests !== undefined)
+      changes.proxy_rate_max_requests = patch.rateMaxRequests;
+    if (patch.ipRateMaxRequests !== undefined) {
+      changes.proxy_ip_rate_max_requests = patch.ipRateMaxRequests;
+    }
     if (Object.keys(changes).length > 0) await this.repo().update(SINGLETON_ID, changes);
     return this.getSettings();
   }

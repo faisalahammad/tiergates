@@ -217,14 +217,14 @@ describe('Overview - trend badges and status display', () => {
     const { container } = render(() => <Overview />);
     await vi.waitFor(() => {
       // Binary status: a provider rate limit is just a "Failed" pill now.
-      const badge = container.querySelector('.status-badge--error');
+      const badge = container.querySelector('.status-icon--failed');
       expect(badge).not.toBeNull();
-      expect(badge!.textContent).toContain('Failed');
+      expect(badge!.getAttribute('aria-label')).toBe('Failed');
     });
     expect(container.textContent).not.toContain('rate_limited');
     // A provider rate limit is a plain error — it must not link to the Manifest
     // spend-limits page (that page is for the user's own software limits).
-    expect(container.querySelector('.status-badge--error a')).toBeNull();
+    expect(container.querySelector('a.status-icon')).toBeNull();
   });
 
   it('renders routing tier badge when routing_tier is set', async () => {
@@ -278,7 +278,7 @@ describe('Overview - trend badges and status display', () => {
     });
     const { container } = render(() => <Overview />);
     await vi.waitFor(() => {
-      expect(container.querySelector('.status-badge--ok')).not.toBeNull();
+      expect(container.querySelector('.status-icon--success')).not.toBeNull();
     });
   });
 });

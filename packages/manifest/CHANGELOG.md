@@ -1,5 +1,57 @@
 # tiergate
 
+## 1.2.2
+
+### Patch Changes
+
+- 65c6ef1: Request details now name the API key on each attempt, and a rate-limit cooldown message names the custom provider and key instead of showing internal ids.
+- 94db8b6: Discover every Gemini model when connecting with an API key by following the models API pagination
+- c569519: Honor the reasoning effort set by Messages clients when forwarding requests to xAI and DeepSeek Chat Completions.
+- fc21c3c: Honor the reasoning effort set by Messages clients when forwarding requests to MiniMax's Chat Completions API.
+- 38acd7e: Fix the Playground, Free Models and onboarding layouts on phones.
+- 9a21e7a: Remove the "Autofix is inactive" notifications from the dashboard bell.
+- 8e2cd65: Remove the retired `POST /api/v1/waitlist/autofix/claim` and `POST /api/v1/waitlist/pivot/claim` endpoints. Older self-hosted dashboards that still post to them now get a 404.
+
+## 1.2.1
+
+### Patch Changes
+
+- e79e307: "Refresh models" now reports a failure and keeps the saved model list when a provider connected with an API key, or a local server, cannot be reached or refuses the request.
+
+## 1.2.0
+
+### Minor Changes
+
+- 277bfcd: Let users manage saved custom providers in workspaces without a harness.
+- c803dbc: Detect llama.cpp runtime context limits and use them in OpenCode setup for local models.
+- 31f4d49: Show when a model you route to is deprecated or scheduled for shutdown by its provider. A small tag appears next to the model's name on the Routing page and in the model picker, and the notification bell lists the models a harness still routes to once the shutdown is close or has passed. This is off by default: set `MODEL_DEPRECATIONS_URL` to a catalogue to turn it on. The catalogue is read with a plain GET that sends nothing about your install.
+- d21a0f3: Narrower Requests table with status icons and two-line rows, custom provider names instead of ids in the request panel, a harness list in the sidebar, a 12 or 24 hour clock setting, and a Save button on Instance settings.
+
+### Patch Changes
+
+- 4ba02d6: Bump the Claude Code user agent sent to Anthropic subscription endpoints to 2.1.326, since Anthropic now rejects requests from Claude Code older than 2.1.290 with `claude_code_version_too_old`
+- 32d78ec: Keep the selected chart tab when opening its information tooltip.
+- 52d3efe: Move keyboard focus into Manage connection and restore it when the dialog closes.
+- 2ffabe9: Show one error notification for each failed connection refresh or disconnect and stack notifications.
+- 77cd541: Keep the Manage connection dialog stable when refreshing models.
+- 27ccc08: Refresh only the selected connection and report when its model refresh fails.
+- 99dd58d: Show TierGates Request IDs in the Recent Requests table on connection pages.
+- c3ced4b: Prevent duplicate rename and delete requests when pressing Enter in Manage connection.
+- 859d050: Make the connection attempt cards keyboard-accessible links to Requests.
+- f83f16a: Support the `top_k` alias for Gemini 2.5 Flash-Lite on the Gemini Developer API.
+- e3f7cf2: Rewrite `max_tokens` to `max_completion_tokens` for GPT-6 and later models on OpenAI and Copilot, as already done for o-series and GPT-5, and drop `max_tokens` when a request for these models sends both
+- 327a39e: Show saved llama.cpp and LM Studio models in the routing model picker.
+- 83be050: Show the saved models, status, and provider icon for local llama.cpp and LM Studio connections. Hide older connections with an active replacement and redirect their details links.
+- d213f37: Edit the server URL of a saved local server (llama.cpp, LM Studio) from its edit view.
+- 26c3be3: Preserve OpenAI Fast mode requests from Chat Completions on subscription routes, including account fallback.
+- 5145628: Update Node.js and dependencies to address published security advisories in the gateway.
+- 2cfe836: Fix the jump when opening the Connect provider dialog.
+- 6b2ef38: Remove the New badges from the MCP server and CLI sidebar links.
+- 29e27b7: Keep requests that select their own model out of the harness overview once the provider call starts, including while they are pending.
+- fd37c7a: Raise the default gateway limits so several coding agents can share one install: 100 in-flight requests per tenant (M203, was 10), 1000 requests per minute per tenant (M201, was 200) and 2000 per IP (M202, was 500). The super admin can now change these three limits from Instance settings, without a restart, and the page explains what higher limits cost.
+- 984e70b: Keep the caller's `reasoning.effort` when a `/v1/responses` request is routed to a Chat Completions provider, forwarded as `reasoning_effort` on routes that support it.
+- 7f19ca8: Fix model discovery when connecting llama.cpp or LM Studio from Providers → Local.
+
 ## 1.1.1
 
 ### Patch Changes

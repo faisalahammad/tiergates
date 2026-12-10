@@ -875,6 +875,33 @@ h6 {
   background: hsl(var(--border));
 }
 
+.sidebar__section-toggle {
+  margin-right: var(--gap-xs);
+}
+
+.sidebar__section-toggle svg {
+  transition: transform var(--transition-fast);
+}
+
+.sidebar__section-toggle[aria-expanded='false'] svg {
+  transform: rotate(-90deg);
+}
+
+.sidebar__sublist {
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar__link--sub {
+  padding-left: calc(var(--gap-lg) + var(--gap-sm));
+}
+
+.sidebar__link--sub span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .sidebar__spacer {
   flex: 1;
 }
@@ -1551,23 +1578,125 @@ h6 {
   }
 }
 
-/* ── Requests tables: pinned lead-column widths ──
-   Status is binary now (Success / Failed; the failure cause lives in the
-   drawer), Date is sized for the short timestamp, Attempts for its own
-   header, Recovery attempts for both method badges side by side. Trailing
-   usage columns (cache, latency) flex. */
+/* ── Requests tables: two-line cells, tight padding ── */
 .data-table th[data-col='status'] {
-  width: 96px;
-}
-.data-table th[data-col='date'] {
-  width: 118px;
-}
-.data-table th[data-col='attempts'] {
   width: 72px;
 }
-.data-table th[data-col='selfheal'] {
-  width: 138px;
+.data-table th[data-col],
+.data-table th[data-col] ~ th,
+.data-table td:has(.msg-cell__status),
+.data-table td:has(.msg-cell__status) ~ td {
+  padding-left: var(--gap-sm);
+  padding-right: var(--gap-sm);
+}
+.msg-cell__sub {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: hsl(var(--muted-foreground));
+}
+.msg-cell__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.status-icon {
+  display: inline-flex;
+}
+.status-icon--success {
+  color: hsl(var(--success));
+}
+.status-icon--failed {
+  color: hsl(var(--destructive));
+}
+.status-icon--pending,
+.status-icon--cancelled,
+.status-mark {
+  display: inline-flex;
+  color: hsl(var(--muted-foreground));
+}
+.msg-cell__model {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.msg-cell__model-name {
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.msg-cell__badge {
+  margin-top: 4px;
+  padding-left: 22px;
 }
 .data-table th[data-col] {
   white-space: nowrap;
+}
+
+/* ── Instance settings: gateway limits ────────────── */
+.settings-number {
+  width: 9rem;
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  border: 1px solid hsl(var(--input));
+  border-radius: var(--radius);
+  font-size: var(--font-size-sm);
+  font-family: var(--font-family);
+  text-align: right;
+}
+.settings-number:focus-visible {
+  outline: none;
+  border-color: hsl(var(--ring));
+  box-shadow: 0 0 0 2px hsl(var(--ring) / 0.2);
+}
+.settings-card__label-desc--error {
+  color: hsl(var(--destructive));
+}
+.settings-number[aria-invalid='true'] {
+  border-color: hsl(var(--destructive));
+}
+.settings-note {
+  margin: var(--gap-sm) 0 0;
+  padding: var(--gap-sm) var(--gap-md);
+  border-radius: var(--radius);
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+  color: hsl(var(--foreground) / 0.8);
+  background: hsl(var(--muted));
+}
+.settings-note ul {
+  margin: var(--gap-xs, 4px) 0 0;
+  padding-left: 1.1rem;
+}
+
+/* ── Instance settings: save bar ──────────────────── */
+.settings-warning {
+  margin: var(--gap-lg) 0 0;
+  padding: var(--gap-sm) var(--gap-md);
+  border-radius: var(--radius);
+  font-size: var(--font-size-sm);
+  color: hsl(var(--destructive));
+  background: hsl(var(--destructive) / 0.1);
+}
+.settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--gap-md);
+  margin-top: var(--gap-lg);
+}
+.settings-actions__hint {
+  font-size: var(--font-size-xs);
+  color: hsl(var(--muted-foreground));
+}
+
+/* Harness detail has five tabs: on the narrowest phones the last one is clipped,
+   so fade the right edge to show the bar scrolls. */
+@media (max-width: 400px) {
+  .panel__tabs--fade {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
 }

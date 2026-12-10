@@ -79,7 +79,11 @@ const AgentDetail: ParentComponent = (props) => {
         fallback={
           <>
             {/* Horizontal tabs */}
-            <div class="panel__tabs" role="tablist" style="margin-top: 12px; margin-bottom: 0;">
+            <div
+              class="panel__tabs panel__tabs--fade"
+              role="tablist"
+              style="margin-top: 12px; margin-bottom: 0;"
+            >
               <A
                 href={path('')}
                 role="tab"
@@ -131,7 +135,11 @@ const AgentDetail: ParentComponent = (props) => {
         }
       >
         <HarnessSummaryStrip agentName={agentName()} />
-        <div class="panel__tabs" role="tablist" style="margin-top: 16px; margin-bottom: 0;">
+        <div
+          class="panel__tabs panel__tabs--fade"
+          role="tablist"
+          style="margin-top: 16px; margin-bottom: 0;"
+        >
           <A
             href={path('')}
             role="tab"

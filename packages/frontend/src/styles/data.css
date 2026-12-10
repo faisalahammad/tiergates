@@ -1552,4 +1552,9 @@ table.msg-detail__table td {
   .free-models-base-url-row {
     flex-wrap: wrap;
   }
+  /* Title and the two buttons cannot share one line on a phone. */
+  .free-models-head {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
 }

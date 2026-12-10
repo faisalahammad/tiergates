@@ -12,6 +12,7 @@ import {
   resetSetupStatus,
   createFirstAdmin,
 } from '../../src/services/setup-status';
+import { setTimeFormat, timeFormat } from '../../src/services/time-format';
 
 describe('setup-status service', () => {
   beforeEach(() => {
@@ -87,6 +88,27 @@ describe('setup-status service', () => {
       await checkNeedsSetup();
 
       expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('time format', () => {
+    afterEach(() => setTimeFormat('24h'));
+
+    it.each([
+      ['12h', '12h'],
+      ['24h', '24h'],
+      [undefined, '24h'],
+    ])('applies %s from the status as %s', async (timeFormatValue, expected) => {
+      setTimeFormat(expected === '12h' ? '24h' : '12h');
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue({
+          ok: true,
+          json: async () => ({ needsSetup: false, timeFormat: timeFormatValue }),
+        }),
+      );
+      await checkNeedsSetup();
+      expect(timeFormat()).toBe(expected);
     });
   });
 

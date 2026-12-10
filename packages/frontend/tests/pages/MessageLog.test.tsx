@@ -362,8 +362,8 @@ describe('MessageLog', () => {
     mockGetMessages.mockResolvedValue(messagesData);
     const { container } = render(() => <MessageLog />);
     await vi.waitFor(() => {
-      expect(container.textContent).toContain('msg-1234');
-      expect(container.textContent).toContain('msg-8765');
+      expect(container.querySelector('#msg-msg-12345678')).not.toBeNull();
+      expect(container.querySelectorAll('tbody tr[id]').length).toBe(2);
       expect(container.textContent).toContain('gpt-4o');
       expect(container.textContent).toContain('claude-3.5-sonnet');
     });
@@ -381,13 +381,12 @@ describe('MessageLog', () => {
     mockGetMessages.mockResolvedValue(messagesData);
     const { container } = render(() => <MessageLog />);
     await vi.waitFor(() => {
-      expect(container.textContent).toContain('Date');
-      expect(container.textContent).toContain('Cost');
-      expect(container.textContent).toContain('Total Tokens');
-      expect(container.textContent).toContain('Model');
-      expect(container.textContent).toContain('Cache');
-      expect(container.textContent).toContain('Latency');
-      expect(container.textContent).toContain('Status');
+      // Wait for rows: the loading skeleton has headers of its own.
+      expect(container.querySelectorAll('tbody tr[id]').length).toBe(2);
+      const headers = container.querySelector('thead')!.textContent;
+      for (const name of ['Status', 'Time', 'Model', 'Tokens', 'Cache', 'Cost', 'Latency']) {
+        expect(headers).toContain(name);
+      }
     });
   });
 
@@ -506,7 +505,7 @@ describe('MessageLog', () => {
     mockGetMessages.mockResolvedValue(messagesData);
     const { container } = render(() => <MessageLog />);
     await vi.waitFor(() => {
-      expect(container.textContent).toContain('msg-1234');
+      expect(container.querySelector('#msg-msg-12345678')).not.toBeNull();
     });
 
     // A filter change requests a different dataset and never resolves.
@@ -518,14 +517,14 @@ describe('MessageLog', () => {
     await vi.waitFor(() => {
       expect(container.querySelectorAll('.skeleton').length).toBeGreaterThan(0);
     });
-    expect(container.textContent).not.toContain('msg-1234');
+    expect(container.querySelector('#msg-msg-12345678')).toBeNull();
   });
 
   it('keeps showing data during a background ping refetch instead of skeletons', async () => {
     mockGetMessages.mockResolvedValue(messagesData);
     const { container } = render(() => <MessageLog />);
     await vi.waitFor(() => {
-      expect(container.textContent).toContain('msg-1234');
+      expect(container.querySelector('#msg-msg-12345678')).not.toBeNull();
     });
 
     // A background SSE ping refetches the same query and never resolves.
@@ -533,7 +532,7 @@ describe('MessageLog', () => {
     pingBox.set(1);
     await vi.waitFor(() => expect(mockGetMessages).toHaveBeenCalledTimes(2));
 
-    expect(container.textContent).toContain('msg-1234');
+    expect(container.querySelector('#msg-msg-12345678')).not.toBeNull();
     expect(container.querySelectorAll('.skeleton').length).toBe(0);
   });
 
@@ -543,7 +542,7 @@ describe('MessageLog', () => {
     mockGetMessages.mockResolvedValue(messagesData);
     const { container } = render(() => <MessageLog />);
     await vi.waitFor(() => {
-      expect(container.textContent).toContain('msg-1234');
+      expect(container.querySelector('#msg-msg-12345678')).not.toBeNull();
     });
     expect(container.querySelectorAll('.cost-range-filter__input').length).toBe(0);
   });
@@ -552,7 +551,7 @@ describe('MessageLog', () => {
     mockGetMessages.mockResolvedValue(messagesData);
     const { container } = render(() => <MessageLog />);
     await vi.waitFor(() => {
-      expect(container.textContent).toContain('msg-1234');
+      expect(container.querySelector('#msg-msg-12345678')).not.toBeNull();
     });
     const status = selectWithOption(container, 'All statuses');
     expect(status.textContent).toContain('Cancelled');
@@ -587,7 +586,7 @@ describe('MessageLog', () => {
 
     const { container } = render(() => <MessageLog />);
     await vi.waitFor(() => {
-      expect(container.textContent).toContain('msg-1234');
+      expect(container.querySelector('#msg-msg-12345678')).not.toBeNull();
     });
 
     mockGetMessages.mockClear();
@@ -642,7 +641,8 @@ describe('MessageLog', () => {
     mockGetMessages.mockResolvedValue(messagesData);
     const { container } = render(() => <MessageLog />);
     await vi.waitFor(() => {
-      expect(container.textContent).toContain('Read: 500 / Write: 100');
+      expect(container.querySelector('[title="Cache read"]')?.textContent).toBe('R 500');
+      expect(container.querySelector('[title="Cache write"]')?.textContent).toBe('W 100');
     });
   });
 
@@ -858,9 +858,9 @@ describe('MessageLog', () => {
       mockGetMessages.mockResolvedValue(dataWithError);
       const { container } = render(() => <MessageLog />);
       await vi.waitFor(() => {
-        const badge = container.querySelector('.status-badge--error');
+        const badge = container.querySelector('.status-icon--failed');
         expect(badge).not.toBeNull();
-        expect(badge!.textContent).toContain('Failed');
+        expect(badge!.getAttribute('aria-label')).toBe('Failed');
       });
       expect(container.querySelector('.status-badge-tooltip')).toBeNull();
     });
@@ -1230,7 +1230,7 @@ describe('MessageLog', () => {
         mockGetMessages.mockResolvedValue(messagesData);
         fireEvent.click(clearBtn);
         await vi.waitFor(() => {
-          expect(container.textContent).toContain('msg-1234');
+          expect(container.querySelector('#msg-msg-12345678')).not.toBeNull();
         });
       }
     });
@@ -1399,9 +1399,9 @@ describe('MessageLog', () => {
     const { container } = render(() => <MessageLog />);
     await vi.waitFor(() => {
       expect(container.querySelector('.status-badge--fallback_error')).toBeNull();
-      const badge = container.querySelector('.status-badge--error');
+      const badge = container.querySelector('.status-icon--failed');
       expect(badge).not.toBeNull();
-      expect(badge!.textContent).toContain('Failed');
+      expect(badge!.getAttribute('aria-label')).toBe('Failed');
     });
   });
 
@@ -2119,10 +2119,9 @@ describe('MessageLog', () => {
         'status',
         'date',
         'model',
-        'cost',
         'totalTokens',
+        'cost',
         'duration',
-        null,
       ]);
     });
 
@@ -2131,7 +2130,7 @@ describe('MessageLog', () => {
       localStorage.setItem(REQUEST_COLUMNS_KEY, JSON.stringify(['status', 'cost', 'bogus']));
       const { container } = render(() => <MessageLog />);
       await vi.waitFor(() => expect(container.textContent).toContain('2 total'));
-      expect(headers(container).filter(Boolean)).toEqual(['status', 'cost', 'agent']);
+      expect(headers(container).filter(Boolean)).toEqual(['agent', 'status', 'cost']);
     });
 
     it('filters by status from the pill switch', async () => {

@@ -59,8 +59,8 @@ import {
 import { uiStyle } from '../services/ui-style.js';
 import MessageTable from '../components/MessageTable.jsx';
 import {
-  COMPACT_COLUMNS,
-  type MessageColumnKey,
+  REQUEST_COLUMNS,
+  withAgentColumn,
   type MessageRow,
 } from '../components/message-table-types.js';
 import { agentPing, analyticsPing, messagePing, routingPing } from '../services/sse.js';
@@ -870,20 +870,12 @@ const GlobalOverview: Component = () => {
             </div>
             <div class="scroll-panel__body" onScroll={toggleScrollFade}>
               {(() => {
-                const cols = (): MessageColumnKey[] => {
-                  const at = COMPACT_COLUMNS.indexOf('model');
-                  return [
-                    ...COMPACT_COLUMNS.slice(0, at),
-                    'agent' as const,
-                    ...COMPACT_COLUMNS.slice(at),
-                  ];
-                };
                 return (
                   <Show when={recentRequests()} fallback={<PanelRowsSkeleton />}>
                     {(items) => (
                       <MessageTable
                         items={items()}
-                        columns={cols()}
+                        columns={withAgentColumn(REQUEST_COLUMNS)}
                         customProviderName={() => undefined}
                         expandable
                         onRowSelect={(id) => navigate(`/messages?request=${id}`)}

@@ -97,7 +97,7 @@ Each key tried is its own Provider Attempt. A failed key followed by another key
 
 ### Recovery attempt
 
-A recovery attempt is a recovery method TierGates tried during a Request, whether or not it succeeded: Autofix, fallback, or key failover. The Requests table lists them in its "Recovery attempts" column and filter. Autofix, fallback and key failover fields on Attempts describe what happened in the chain; they do not replace the Request status or recovery category.
+A recovery attempt is a recovery method TierGates tried during a Request, whether or not it succeeded: Autofix, fallback, or key failover. The Requests table marks them with icons next to the status and filters on them. Autofix, fallback and key failover fields on Attempts describe what happened in the chain; they do not replace the Request status or recovery category.
 
 ### AI Provider and Provider Connection
 

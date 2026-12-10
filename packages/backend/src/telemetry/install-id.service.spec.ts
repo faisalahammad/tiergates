@@ -20,6 +20,10 @@ describe('InstallIdService', () => {
     super_admin_user_id: null,
     signup_enabled: true,
     log_retention_days: null,
+    time_format: '24h',
+    proxy_concurrency_max: null,
+    proxy_rate_max_requests: null,
+    proxy_ip_rate_max_requests: null,
   };
 
   beforeEach(async () => {

@@ -5,14 +5,9 @@ export const REQUEST_COLUMN_CHOICES: ReadonlyArray<{ key: MessageColumnKey; labe
   { key: 'status', label: 'Status' },
   { key: 'date', label: 'Date' },
   { key: 'model', label: 'Model' },
-  { key: 'attempts', label: 'Attempts' },
-  { key: 'selfheal', label: 'Recovery' },
-  { key: 'message', label: 'Request' },
-  { key: 'cost', label: 'Cost' },
-  { key: 'totalTokens', label: 'Total tokens' },
-  { key: 'input', label: 'Input tokens' },
-  { key: 'output', label: 'Output tokens' },
+  { key: 'totalTokens', label: 'Tokens' },
   { key: 'cache', label: 'Cache' },
+  { key: 'cost', label: 'Cost' },
   { key: 'duration', label: 'Latency' },
 ];
 
@@ -20,8 +15,8 @@ export const FOCUS_REQUEST_COLUMNS: MessageColumnKey[] = [
   'status',
   'date',
   'model',
-  'cost',
   'totalTokens',
+  'cost',
   'duration',
 ];
 

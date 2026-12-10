@@ -5,7 +5,6 @@ import InfoTooltip from './InfoTooltip.jsx';
 import {
   formatCost,
   formatNumber,
-  formatTime,
   formatDuration,
   customProviderColor,
 } from '../services/formatters.js';
@@ -16,6 +15,7 @@ import {
   stripCustomPrefix,
 } from '../services/routing-utils.js';
 import { PROVIDERS } from '../services/providers.js';
+import { formatClock, formatDay, parseTimestamp } from '../services/time-format.js';
 import { getModelDisplayName } from '../services/model-display.js';
 import { providerIcon, customProviderLogo } from './ProviderIcon.jsx';
 import { authBadgeFor, authLabel } from './AuthBadge.js';
@@ -96,56 +96,47 @@ export function KeyFailoverIcon(): JSX.Element {
 }
 
 const HEADER_LABELS: Record<MessageColumnKey, string> = {
-  date: 'Date',
-  message: 'Request',
-  cost: 'Cost',
-  totalTokens: 'Tokens',
-  input: 'Input',
-  output: 'Output',
-  model: 'Model',
-  cache: 'Cache',
-  duration: 'Latency',
   status: 'Status',
-  attempts: 'Attempts',
-  selfheal: 'Recovery attempts',
+  date: 'Time',
   agent: 'Harness',
+  model: 'Model',
+  totalTokens: 'Tokens',
+  cache: 'Cache',
+  cost: 'Cost',
+  duration: 'Latency',
 };
 
-const TOOLTIP_TEXT: Partial<Record<MessageColumnKey, string>> = {
-  totalTokens: 'Tokens are units of text that AI models process. More tokens = higher cost.',
-  input: "Tokens sent to the model (your prompt). Also called 'input tokens'.",
-  output: "Tokens returned by the model (its response). Also called 'output tokens'.",
-};
+const TOKENS_TOOLTIP =
+  'Total tokens, with input (your prompt) and output (the response) below. More tokens = higher cost.';
 
 export function columnHeader(key: MessageColumnKey, tooltips?: boolean): JSX.Element {
-  const label = key === 'totalTokens' && tooltips ? 'Total Tokens' : HEADER_LABELS[key];
-  const tip = TOOLTIP_TEXT[key];
-  return tip && (tooltips || key !== 'totalTokens') ? (
+  // The status column holds only an icon: name it for screen readers alone.
+  if (key === 'status') return <span class="sr-only">{HEADER_LABELS.status}</span>;
+  return (
     <>
-      {label}
-      <InfoTooltip text={tip} />
+      {HEADER_LABELS[key]}
+      {key === 'totalTokens' && tooltips ? <InfoTooltip text={TOKENS_TOOLTIP} /> : null}
     </>
-  ) : (
-    <>{label}</>
   );
 }
 
-export function DateCell(item: MessageRow): JSX.Element {
-  return <td style={`white-space: nowrap; width: 1%; ${MONO_XS}`}>{formatTime(item.timestamp)}</td>;
+/** Second, quieter line of a two-line cell. */
+function SubLine(props: { children: JSX.Element }): JSX.Element {
+  return <div class="msg-cell__sub">{props.children}</div>;
 }
 
-export function MessageCell(item: MessageRow): JSX.Element {
+export function DateCell(item: MessageRow): JSX.Element {
+  const date = () => parseTimestamp(item.timestamp);
   return (
-    <td style={MONO_XS}>
-      {item.id.slice(0, 8)}
-      {item.routing_reason === 'heartbeat' && (
-        <span
-          title="Heartbeat"
-          style="display: inline-flex; align-items: center; margin-left: 4px; color: hsl(var(--muted-foreground)); opacity: 0.7;"
-        >
-          {<HeartbeatIcon />}
-        </span>
-      )}
+    <td style={`white-space: nowrap; ${MONO_XS}`}>
+      <Show when={date()} fallback={'\u2014'}>
+        {(d) => (
+          <>
+            <div style="color: hsl(var(--foreground));">{formatClock(d(), true)}</div>
+            <SubLine>{formatDay(d())}</SubLine>
+          </>
+        )}
+      </Show>
     </td>
   );
 }
@@ -207,6 +198,66 @@ function resolveMessageProviderName(item: MessageRow): string | undefined {
   );
 }
 
+/** Logo of a custom provider, or the first letter of its name. */
+export function customProviderMark(
+  name: string | undefined,
+  model: string,
+  size = 16,
+): JSX.Element {
+  const logo = customProviderLogo(name ?? '', size, undefined, model);
+  if (logo) return logo;
+  const letter = (name ?? stripCustomPrefix(model)).charAt(0).toUpperCase();
+  return (
+    <span
+      class="provider-card__logo-letter"
+      title={name}
+      style={{
+        background: customProviderColor(name ?? ''),
+        width: `${size}px`,
+        height: `${size}px`,
+        'font-size': '9px',
+        'flex-shrink': '0',
+        'border-radius': '50%',
+      }}
+    >
+      {letter}
+    </span>
+  );
+}
+
+/** Routing badge under the model name. The default tier is the norm, so it shows nothing. */
+function routingBadge(item: MessageRow): JSX.Element | null {
+  if (item.header_tier_name) {
+    return (
+      <span
+        class={`tier-badge tier-badge--custom tier-color--${item.header_tier_color ?? 'indigo'}`}
+        title={item.header_tier_name}
+      >
+        {item.header_tier_name}
+      </span>
+    );
+  }
+  if (item.specificity_category) {
+    return (
+      <span class="tier-badge tier-badge--specificity">
+        {item.specificity_category.replace(/_/g, ' ')}
+      </span>
+    );
+  }
+  const tier = item.routing_tier;
+  if (!tier || tier === 'fallback' || tier === 'default') return null;
+  return (
+    <span class="tier-badge-tooltip">
+      <span class={`tier-badge tier-badge--${tier}`}>{routingTierLabel(tier)}</span>
+      {tier === 'direct' && (
+        <span class="tier-badge-tooltip__bubble">
+          The caller requested a specific model. No routing applied.
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function ModelCell(item: MessageRow): JSX.Element {
   const provId = resolveMessageProvider(item);
   const provName = resolveMessageProviderName(item);
@@ -217,37 +268,18 @@ export function ModelCell(item: MessageRow): JSX.Element {
   // pre-resolved from the backend as `custom_provider_name` (null when the
   // provider was deleted).
   const isCustomProvider = provId === 'custom' || provId?.startsWith('custom:') === true;
+  const name = () =>
+    item.model
+      ? item.model.startsWith('custom:')
+        ? stripCustomPrefix(item.model)
+        : getModelDisplayName(item.model)
+      : '\u2014';
+  const badge = routingBadge(item);
   return (
     <td style={MONO_XS}>
-      <span style="display: inline-flex; align-items: center; gap: 4px;">
+      <div class="msg-cell__model">
         {item.model && isCustomProvider ? (
-          (() => {
-            const customName = item.custom_provider_name ?? undefined;
-            const logo = customProviderLogo(
-              customName ?? '',
-              16,
-              undefined,
-              item.model ?? undefined,
-            );
-            if (logo) return logo;
-            const letter = (customName ?? stripCustomPrefix(item.model!)).charAt(0).toUpperCase();
-            return (
-              <span
-                class="provider-card__logo-letter"
-                title={customName}
-                style={{
-                  background: customProviderColor(customName ?? ''),
-                  width: '16px',
-                  height: '16px',
-                  'font-size': '9px',
-                  'flex-shrink': '0',
-                  'border-radius': '50%',
-                }}
-              >
-                {letter}
-              </span>
-            );
-          })()
+          customProviderMark(item.custom_provider_name ?? undefined, item.model)
         ) : provId ? (
           <span
             role="img"
@@ -259,58 +291,45 @@ export function ModelCell(item: MessageRow): JSX.Element {
             {authBadgeFor(item.auth_type, 8)}
           </span>
         ) : null}
-        {item.model
-          ? item.model.startsWith('custom:')
-            ? stripCustomPrefix(item.model)
-            : getModelDisplayName(item.model)
-          : '\u2014'}
-        {item.header_tier_name ? (
-          <span
-            class={`tier-badge tier-badge--custom tier-color--${item.header_tier_color ?? 'indigo'}`}
-            title={item.header_tier_name}
-          >
-            {item.header_tier_name}
-          </span>
-        ) : item.specificity_category ? (
-          <span class="tier-badge tier-badge--specificity">
-            {item.specificity_category.replace(/_/g, ' ')}
-          </span>
-        ) : item.routing_tier && item.routing_tier !== 'fallback' ? (
-          <span class="tier-badge-tooltip">
-            <span class={`tier-badge tier-badge--${item.routing_tier}`}>
-              {routingTierLabel(item.routing_tier)}
-            </span>
-            {(item.routing_tier === 'direct' || item.routing_tier === 'default') && (
-              <span class="tier-badge-tooltip__bubble">
-                {item.routing_tier === 'direct'
-                  ? 'The caller requested a specific model. No routing applied.'
-                  : 'Routed through the default tier.'}
-              </span>
-            )}
-          </span>
-        ) : null}
-      </span>
+        <span class="msg-cell__model-name" title={name()}>
+          {name()}
+        </span>
+      </div>
+      {badge && <div class="msg-cell__badge">{badge}</div>}
     </td>
   );
 }
 
-export function TokenCell(value: number | null): JSX.Element {
-  return <td style={`width: 130px; ${MONO}`}>{value != null ? formatNumber(value) : '\u2014'}</td>;
-}
-
-export function SmallTokenCell(value: number | null): JSX.Element {
+export function TokenCell(item: MessageRow): JSX.Element {
+  const { total_tokens: total, input_tokens: input, output_tokens: output } = item;
   return (
-    <td style={`width: 102px; ${MONO_XS}`}>{value != null ? formatNumber(value) : '\u2014'}</td>
+    <td style={MONO}>
+      <div>{total != null ? formatNumber(total) : '\u2014'}</div>
+      {(input ?? 0) + (output ?? 0) > 0 && (
+        <SubLine>
+          <span title="Input / output tokens">
+            {formatNumber(input ?? 0)} / {formatNumber(output ?? 0)}
+          </span>
+        </SubLine>
+      )}
+    </td>
   );
 }
 
 export function CacheCell(item: MessageRow): JSX.Element {
   const has = (item.cache_read_tokens ?? 0) > 0 || (item.cache_creation_tokens ?? 0) > 0;
   return (
-    <td style={`width: 192px; ${MONO_XS}`}>
-      {has
-        ? `Read: ${formatNumber(item.cache_read_tokens ?? 0)} / Write: ${formatNumber(item.cache_creation_tokens ?? 0)}`
-        : '\u2014'}
+    <td style={`white-space: nowrap; ${MONO_XS}`}>
+      {has ? (
+        <>
+          <div title="Cache read">R {formatNumber(item.cache_read_tokens ?? 0)}</div>
+          <SubLine>
+            <span title="Cache write">W {formatNumber(item.cache_creation_tokens ?? 0)}</span>
+          </SubLine>
+        </>
+      ) : (
+        '\u2014'
+      )}
     </td>
   );
 }
@@ -354,57 +373,6 @@ export function AgentCell(
   );
 }
 
-export function AttemptsCell(item: MessageRow): JSX.Element {
-  return <td style={MONO_XS}>{item.attempt_count ?? 1}</td>;
-}
-
-export function SelfHealCell(item: MessageRow): JSX.Element {
-  const hasAutofix = !!item.autofix_applied;
-  const hasFallback = !!item.fallback_from_model;
-  const hasKeyFailover = !!item.key_failover;
-
-  if (!hasAutofix && !hasFallback && !hasKeyFailover) {
-    return <td style={MONO_XS}>{'\u2014'}</td>;
-  }
-
-  return (
-    <td>
-      <span style="display: inline-flex; align-items: center; gap: 4px;">
-        {hasAutofix && (
-          <span
-            class="trigger-badge trigger-badge--autofix"
-            title="Autofix"
-            style="padding: 1px 3px;"
-          >
-            <AutofixIcon />
-            autofix
-          </span>
-        )}
-        {hasFallback && (
-          <span
-            class="trigger-badge trigger-badge--fallback"
-            title="Fallback"
-            style="padding: 1px 3px;"
-          >
-            <FallbackIcon />
-            fallback
-          </span>
-        )}
-        {hasKeyFailover && (
-          <span
-            class="trigger-badge"
-            title="Key failover: another key of the same provider was tried"
-            style="padding: 1px 3px;"
-          >
-            <KeyFailoverIcon />
-            key failover
-          </span>
-        )}
-      </span>
-    </td>
-  );
-}
-
 /**
  * Compact origin descriptor appended to "Failed" (e.g. "Failed: Provider").
  */
@@ -421,63 +389,107 @@ function statusErrorDescriptor(item: MessageRow): string | null {
   return item.error_origin ? (ERROR_DESCRIPTORS[item.error_origin] ?? null) : null;
 }
 
+type StatusKind = 'success' | 'failed' | 'pending' | 'cancelled';
+
+const STATUS_PATHS: Record<StatusKind, string> = {
+  success: 'M21.8 10A10 10 0 1 1 17 3.3M9 11l3 3L22 4',
+  failed: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M15 9l-6 6M9 9l6 6',
+  pending: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M12 6v6l4 2',
+  cancelled: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M4.9 4.9l14.2 14.2',
+};
+
 /**
- * Outcome status pill. Pending and caller-cancelled work is neutral; completed
+ * Outcome of a request. Pending and caller-cancelled work is neutral; completed
  * outcomes remain the familiar Success/Failed binary.
  */
-function describeStatusPill(item: MessageRow): {
-  label: string;
-  title?: string;
-  cls: string;
-  limitAgent: string | null;
-} {
-  const isSuccess = isSuccessStatus(item.status);
-  if (isSuccess) {
-    return { label: 'Success', cls: 'status-badge status-badge--ok', limitAgent: null };
-  }
-  if (item.status === 'pending' || item.status === 'cancelled') {
-    return {
-      label: item.status === 'pending' ? 'Pending' : 'Cancelled',
-      cls: 'status-badge status-badge--neutral',
-      limitAgent: null,
-    };
-  }
-  // The pill stays a plain "Failed": the cause (provider, setup, custom
-  // limit...) lives in the drawer's error message, and rides here only as a
-  // hover title so the column reads binary at a glance.
-  return {
-    label: 'Failed',
-    title: statusErrorDescriptor(item) ?? undefined,
-    cls: 'status-badge status-badge--error',
-    limitAgent: item.error_origin === 'policy' ? item.agent_name : null,
-  };
+function describeStatus(item: MessageRow): { kind: StatusKind; label: string } {
+  if (isSuccessStatus(item.status)) return { kind: 'success', label: 'Success' };
+  if (item.status === 'pending') return { kind: 'pending', label: 'Pending' };
+  if (item.status === 'cancelled') return { kind: 'cancelled', label: 'Cancelled' };
+  return { kind: 'failed', label: 'Failed' };
 }
 
-export function StatusCell(item: MessageRow, _agentName: string | undefined): JSX.Element {
-  const pill = describeStatusPill(item);
-
-  // A Manifest software limit is one red pill linking to its agent's limits page.
-  if (pill.limitAgent) {
-    return (
-      <td>
-        <A
-          class={pill.cls}
-          href={`/harnesses/${encodeURIComponent(pill.limitAgent)}/limits`}
-          title="TierGates usage limit reached - open your limits"
-        >
-          {pill.label}
-        </A>
-      </td>
-    );
-  }
-
-  const badge = (
-    <span class={pill.cls} title={pill.title}>
-      {pill.label}
-    </span>
+function StatusIcon(props: { kind: StatusKind }): JSX.Element {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d={STATUS_PATHS[props.kind]} />
+    </svg>
   );
+}
 
-  return <td>{badge}</td>;
+export function StatusCell(item: MessageRow): JSX.Element {
+  const { kind, label } = describeStatus(item);
+  const cls = `status-icon status-icon--${kind}`;
+  // The cause (provider, setup, custom limit...) rides on the hover title, so
+  // the column reads at a glance.
+  const attempts = item.attempt_count ?? 1;
+  const title = [
+    kind === 'failed' && statusErrorDescriptor(item)
+      ? `${label}: ${statusErrorDescriptor(item)}`
+      : label,
+    attempts > 1 ? `${attempts} attempts` : null,
+  ]
+    .filter(Boolean)
+    .join(' \u00b7 ');
+  // A Manifest software limit links to its agent's limits page.
+  const limitAgent = kind === 'failed' && item.error_origin === 'policy' ? item.agent_name : null;
+
+  return (
+    <td>
+      <span class="msg-cell__status">
+        {limitAgent ? (
+          <A
+            class={cls}
+            href={`/harnesses/${encodeURIComponent(limitAgent)}/limits`}
+            aria-label={label}
+            title="TierGates usage limit reached - open your limits"
+          >
+            <StatusIcon kind={kind} />
+          </A>
+        ) : (
+          <span class={cls} role="img" aria-label={label} title={title}>
+            <StatusIcon kind={kind} />
+          </span>
+        )}
+        {item.autofix_applied && (
+          <span class="status-mark" role="img" aria-label="Autofix" title="Autofix">
+            <AutofixIcon />
+          </span>
+        )}
+        {item.fallback_from_model && (
+          <span class="status-mark" role="img" aria-label="Fallback" title="Fallback">
+            <FallbackIcon />
+          </span>
+        )}
+        {item.key_failover && (
+          <span
+            class="status-mark"
+            role="img"
+            aria-label="Key failover"
+            title="Key failover: another key of the same provider was tried"
+          >
+            <KeyFailoverIcon />
+          </span>
+        )}
+        {item.routing_reason === 'heartbeat' && (
+          <span class="status-mark" role="img" aria-label="Heartbeat" title="Heartbeat">
+            <HeartbeatIcon />
+          </span>
+        )}
+      </span>
+    </td>
+  );
 }
 
 export interface CellRenderContext {
@@ -496,31 +508,21 @@ export function renderCell(
   ctx: CellRenderContext,
 ): JSX.Element {
   switch (key) {
+    case 'status':
+      return StatusCell(item);
     case 'date':
       return DateCell(item);
-    case 'message':
-      return MessageCell(item);
-    case 'cost':
-      return CostCell(item);
-    case 'totalTokens':
-      return TokenCell(item.total_tokens);
-    case 'input':
-      return SmallTokenCell(item.input_tokens);
-    case 'output':
-      return SmallTokenCell(item.output_tokens);
-    case 'model':
-      return ModelCell(item);
-    case 'cache':
-      return CacheCell(item);
-    case 'duration':
-      return DurationCell(item);
-    case 'status':
-      return StatusCell(item, ctx.agentName);
-    case 'attempts':
-      return AttemptsCell(item);
-    case 'selfheal':
-      return SelfHealCell(item);
     case 'agent':
       return AgentCell(item, ctx.agentPlatformLookup);
+    case 'model':
+      return ModelCell(item);
+    case 'totalTokens':
+      return TokenCell(item);
+    case 'cache':
+      return CacheCell(item);
+    case 'cost':
+      return CostCell(item);
+    case 'duration':
+      return DurationCell(item);
   }
 }
