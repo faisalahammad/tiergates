@@ -335,3 +335,185 @@
 .scroll-panel--at-bottom::after {
   opacity: 0;
 }
+
+/* ── Simplified Overview ─────────────────────────────────────────────── */
+/* Four KPIs never split 3 + 1: four across, then two by two. */
+@media (max-width: 1024px) {
+  .overview-stats.overview-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 480px) {
+  .overview-stats.overview-kpis {
+    grid-template-columns: 1fr;
+  }
+}
+.overview-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+a.overview-kpi {
+  text-decoration: none;
+  color: inherit;
+  transition: border-color var(--transition-fast);
+}
+a.overview-kpi:hover {
+  border-color: hsl(var(--ring) / 0.3);
+}
+.overview-kpi__hint {
+  font-size: var(--font-size-xs);
+  color: hsl(var(--muted-foreground));
+}
+
+.overview-chart-tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.overview-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin-bottom: 24px;
+}
+.overview-mini-grid .panel {
+  margin-bottom: 0;
+}
+@media (max-width: 768px) {
+  .overview-mini-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.overview-mini__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.overview-mini__head .panel__title {
+  margin-bottom: 0;
+}
+.overview-mini__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid hsl(var(--border));
+  font-size: var(--font-size-sm);
+  color: hsl(var(--foreground));
+  text-decoration: none;
+}
+.overview-mini__row:hover {
+  color: hsl(var(--foreground) / 0.75);
+}
+.overview-mini__num {
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--muted-foreground));
+  white-space: nowrap;
+}
+.overview-mini__num--bad {
+  color: hsl(var(--destructive));
+}
+.overview-mini__empty {
+  margin: 0;
+  padding: 9px 0;
+  border-top: 1px solid hsl(var(--border));
+  font-size: var(--font-size-sm);
+  color: hsl(var(--muted-foreground));
+}
+
+.star-nudge {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  margin-bottom: 24px;
+  border-radius: var(--radius);
+  background: hsl(var(--muted) / 0.6);
+}
+.star-nudge__icon {
+  flex-shrink: 0;
+  color: hsl(var(--chart-5));
+}
+.star-nudge__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--font-size-sm);
+}
+.star-nudge__text span {
+  font-size: var(--font-size-xs);
+  color: hsl(var(--muted-foreground));
+}
+.star-nudge__close {
+  border: none;
+  background: none;
+  font-size: var(--font-size-lg);
+  line-height: 1;
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+  padding: 4px;
+}
+
+.overview-customize {
+  position: relative;
+}
+.overview-customize__menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: var(--z-dropdown);
+  min-width: 240px;
+  padding: 6px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  background: hsl(var(--popover));
+  box-shadow: var(--card-shadow);
+}
+.overview-customize__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 8px;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+.overview-customize__item:hover {
+  background: hsl(var(--muted));
+}
+.overview-customize__reset {
+  width: 100%;
+  margin-top: 4px;
+  padding: 7px 8px;
+  border: none;
+  border-top: 1px solid hsl(var(--border));
+  background: none;
+  text-align: left;
+  font-size: var(--font-size-xs);
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+}
+
+/* ── Focus Requests log ── */
+.requests-more-filters {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  margin-bottom: 16px;
+}
+.requests-more-filters .btn {
+  white-space: nowrap;
+}
+.requests-filter-count {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  font-size: var(--font-size-xs);
+  line-height: 1.6;
+}

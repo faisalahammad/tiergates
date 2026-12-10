@@ -79,6 +79,7 @@ vi.mock('../../src/components/AddAgentModal.jsx', async () => {
 });
 
 import Sidebar from '../../src/components/Sidebar';
+import { setUiStyle } from '../../src/services/ui-style';
 
 beforeEach(() => {
   sessionStorage.clear();
@@ -169,6 +170,21 @@ describe('Sidebar — global nav links', () => {
       '/integrations/cli',
       '/playground',
     ]);
+  });
+
+  it('shows one Providers link in the Focus layout, active on any provider page', () => {
+    setUiStyle('focus');
+    mockPathname = '/providers/connections/conn-1';
+    try {
+      const { container } = render(() => <Sidebar />);
+      const link = container.querySelector('a[href="/providers"]');
+      expect(link?.textContent).toBe('Providers');
+      expect(link?.getAttribute('aria-current')).toBe('page');
+      expect(container.querySelector('a[href="/providers/usage-based"]')).toBeNull();
+      expect(container.querySelector('a[href="/providers/subscriptions"]')).toBeNull();
+    } finally {
+      setUiStyle('classic');
+    }
   });
 
   it('shows Instance settings to the super admin', async () => {

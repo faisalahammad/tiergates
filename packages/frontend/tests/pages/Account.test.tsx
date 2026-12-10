@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { setUiStyle, uiStyle } from '../../src/services/ui-style';
 import { render, screen, fireEvent, waitFor } from '@solidjs/testing-library';
 
 vi.mock('@solidjs/router', () => ({
@@ -214,6 +215,14 @@ describe('Account', () => {
     await waitFor(() => expect(button.disabled).toBe(false));
   });
 
+  it('switches the layout between Classic and Focus', () => {
+    render(() => <Account />);
+    fireEvent.click(screen.getByText('Focus'));
+    expect(uiStyle()).toBe('focus');
+    fireEvent.click(screen.getByText('Classic'));
+    expect(uiStyle()).toBe('classic');
+  });
+
   it('shows appearance section', () => {
     render(() => <Account />);
     expect(screen.getByText('Appearance')).toBeDefined();
@@ -255,5 +264,127 @@ describe('Account', () => {
     render(() => <Account />);
     // Component should read and apply stored theme
     expect(localStorage.getItem('theme')).toBe('dark');
+  });
+});
+
+describe('Account — Focus layout', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    setUiStyle('focus');
+    mockListAccounts.mockResolvedValue({ data: [{ providerId: 'credential' }], error: null });
+    mockChangePassword.mockResolvedValue({ data: {}, error: null });
+  });
+  afterEach(() => setUiStyle('classic'));
+
+  const sw = (name: string) => screen.getByRole('switch', { name });
+  const col = (name: string) =>
+    Array.from(
+      screen.getByRole('group', { name: 'Requests log columns' }).querySelectorAll('button'),
+    ).find((b) => b.textContent === name)!;
+
+  it('shows profile, workspace ID and the section nav without the password fields', async () => {
+    render(() => <Account />);
+    expect(screen.getByText('Test User')).toBeDefined();
+    expect(screen.getByText('test@test.com')).toBeDefined();
+    expect(screen.getByText('u1')).toBeDefined();
+    expect(screen.getByText('T')).toBeDefined();
+    expect(screen.queryByLabelText('Current password')).toBeNull();
+    const nav = screen.getByRole('navigation', { name: 'Account sections' });
+    expect(Array.from(nav.querySelectorAll('button'), (b) => b.textContent)).toEqual([
+      'Profile',
+      'Appearance',
+      'Dashboard',
+    ]);
+    const target = document.getElementById('account-dashboard')!;
+    target.scrollIntoView = vi.fn();
+    fireEvent.click(screen.getByText('Dashboard', { selector: 'nav button' }));
+    expect(target.scrollIntoView).toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByText('Change password')).toBeDefined());
+  });
+
+  it('hides Change password for an OAuth-only account', async () => {
+    mockListAccounts.mockResolvedValue({ data: [{ providerId: 'github' }], error: null });
+    render(() => <Account />);
+    await waitFor(() => expect(mockListAccounts).toHaveBeenCalled());
+    expect(screen.queryByText('Change password')).toBeNull();
+  });
+
+  it('changes the password in a dialog and closes it on success', async () => {
+    render(() => <Account />);
+    fireEvent.click(await screen.findByText('Change password'));
+    expect(screen.getByRole('dialog', { name: 'Change password' })).toBeDefined();
+    expect(document.activeElement).toBe(screen.getByLabelText('Current password'));
+    fireEvent.input(screen.getByLabelText('Current password'), { target: { value: 'oldpass12' } });
+    fireEvent.input(screen.getByLabelText('New password'), { target: { value: 'newpass12' } });
+    fireEvent.input(screen.getByLabelText('Confirm new password'), {
+      target: { value: 'newpass12' },
+    });
+    fireEvent.submit(screen.getByLabelText('Current password').closest('form')!);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(mockToastSuccess).toHaveBeenCalled();
+  });
+
+  it('closes the password dialog by Cancel, Escape and overlay click', async () => {
+    render(() => <Account />);
+    const open = async () => fireEvent.click(await screen.findByText('Change password'));
+
+    await open();
+    fireEvent.click(screen.getByText('Cancel'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    await open();
+    const overlay = screen.getByRole('dialog').parentElement!;
+    fireEvent.keyDown(overlay, { key: 'a' });
+    expect(screen.getByRole('dialog')).toBeDefined();
+    fireEvent.keyDown(overlay, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    await open();
+    fireEvent.click(screen.getByRole('dialog'));
+    expect(screen.getByRole('dialog')).toBeDefined();
+    fireEvent.click(screen.getByRole('dialog').parentElement!);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('saves Overview section switches', () => {
+    render(() => <Account />);
+    expect(sw('Model usage').getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(sw('Model usage'));
+    expect(sw('Model usage').getAttribute('aria-checked')).toBe('true');
+    expect(JSON.parse(localStorage.getItem('tiergates_overview_sections')!).modelUsage).toBe(true);
+  });
+
+  it('toggles Requests log columns in table order and keeps at least one', () => {
+    render(() => <Account />);
+    expect(col('Cost').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(col('Cost'));
+    fireEvent.click(col('Attempts'));
+    expect(JSON.parse(localStorage.getItem('tiergates_request_columns')!)).toEqual([
+      'status',
+      'date',
+      'model',
+      'attempts',
+      'totalTokens',
+      'duration',
+    ]);
+    for (const name of ['Status', 'Date', 'Model', 'Attempts', 'Total tokens']) {
+      fireEvent.click(col(name));
+    }
+    fireEvent.click(col('Latency'));
+    expect(col('Latency').getAttribute('aria-pressed')).toBe('true');
+    expect(JSON.parse(localStorage.getItem('tiergates_request_columns')!)).toEqual(['duration']);
+  });
+
+  it('resets the dashboard to defaults', () => {
+    render(() => <Account />);
+    fireEvent.click(sw('Model usage'));
+    fireEvent.click(col('Cost'));
+    fireEvent.click(screen.getByText('Reset'));
+    expect(localStorage.getItem('tiergates_overview_sections')).toBeNull();
+    expect(localStorage.getItem('tiergates_request_columns')).toBeNull();
+    expect(sw('Model usage').getAttribute('aria-checked')).toBe('false');
+    expect(col('Cost').getAttribute('aria-pressed')).toBe('true');
+    expect(mockToastSuccess).toHaveBeenCalledWith('Dashboard reset to defaults');
   });
 });

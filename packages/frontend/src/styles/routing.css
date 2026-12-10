@@ -2062,3 +2062,42 @@
     white-space: nowrap;
   }
 }
+
+/* Focus layout: stacked routing sections instead of tabs */
+.routing-focus__group {
+  margin-bottom: 28px;
+}
+
+.routing-focus__title {
+  margin: 0 0 8px;
+  font-size: var(--font-size-base);
+  font-weight: 600;
+}
+
+.routing-focus__older {
+  border: 1px dashed hsl(var(--border));
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  margin-bottom: 24px;
+}
+
+.routing-focus__older > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-sm);
+  cursor: pointer;
+  font-size: var(--font-size-sm);
+  color: hsl(var(--muted-foreground));
+}
+
+.routing-focus__older[open] > summary {
+  margin-bottom: 16px;
+}
+
+.routing-focus__retiring {
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-xs);
+  background: hsl(var(--muted));
+}

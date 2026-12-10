@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, fireEvent, waitFor, screen } from '@solidjs/testing-library';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, fireEvent, waitFor, screen, cleanup } from '@solidjs/testing-library';
 
 // ── API mocks ───────────────────────────────────────────────────────────────
 const mockGetTierAssignments = vi.fn();
@@ -342,7 +342,12 @@ vi.mock('../../src/pages/RoutingDefaultTierSection.js', () => ({
     ];
     void _read;
     return (
-      <div data-testid="default-section">
+      <div
+        data-testid="default-section"
+        data-show-complexity={String(
+          (props.showComplexityToggle as (() => boolean) | undefined)?.() ?? 'unset',
+        )}
+      >
         <button
           data-testid="toggle-complexity"
           onClick={() => (props.onToggleComplexity as () => void)()}
@@ -745,6 +750,7 @@ vi.mock('../../src/pages/RoutingActions.js', () => ({
 }));
 
 import Routing from '../../src/pages/Routing';
+import { setUiStyle } from '../../src/services/ui-style';
 
 const baseProvider = {
   id: 'p1',
@@ -2067,5 +2073,56 @@ describe('Routing page', () => {
         expect(screen.getByTestId('routing-tabs')).toBeDefined();
       });
     });
+  });
+});
+
+describe('Routing page — Focus layout', () => {
+  beforeEach(() => setUiStyle('focus'));
+  afterEach(() => {
+    cleanup();
+    setUiStyle('classic');
+  });
+
+  it('stacks Default and Custom rules and hides retired routing for clean harnesses', async () => {
+    mockGetComplexityStatus.mockResolvedValue({ enabled: false });
+    const { container } = render(() => <Routing />);
+    await waitFor(() => expect(screen.getByTestId('custom-section')).toBeDefined());
+    const titles = Array.from(container.querySelectorAll('.routing-focus__title')).map(
+      (h) => h.textContent,
+    );
+    expect(titles).toEqual(['Default', 'Custom rules']);
+    expect(screen.getByTestId('default-section').dataset.showComplexity).toBe('false');
+    expect(container.querySelector('.routing-focus__older')).toBeNull();
+    expect(screen.queryByTestId('spec-section')).toBeNull();
+  });
+
+  it('shows the complexity toggle and folded task-specific routing for legacy harnesses', async () => {
+    const { container } = render(() => <Routing />);
+    await waitFor(() => expect(container.querySelector('.routing-focus__older')).not.toBeNull());
+    expect(screen.getByTestId('default-section').dataset.showComplexity).toBe('true');
+    expect(container.querySelector('.routing-focus__older summary')?.textContent).toContain(
+      'Being retired',
+    );
+    expect(screen.getByTestId('spec-section')).toBeDefined();
+  });
+
+  it('treats a task-specific override as legacy', async () => {
+    mockGetComplexityStatus.mockResolvedValue({ enabled: false });
+    mockGetSpecificityAssignments.mockResolvedValue([
+      { category: 'coding', is_active: false, override_route: { model: 'm', provider: 'p' } },
+    ]);
+    const { container } = render(() => <Routing />);
+    await waitFor(() => expect(container.querySelector('.routing-focus__older')).not.toBeNull());
+  });
+
+  it('keeps retired routing visible after complexity is turned off', async () => {
+    const { container } = render(() => <Routing />);
+    await waitFor(() => expect(container.querySelector('.routing-focus__older')).not.toBeNull());
+    fireEvent.click(screen.getByTestId('toggle-complexity'));
+    await waitFor(() => expect(mockToggleComplexity).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(screen.getByTestId('default-section').dataset.showComplexity).toBe('true'),
+    );
+    expect(container.querySelector('.routing-focus__older')).not.toBeNull();
   });
 });

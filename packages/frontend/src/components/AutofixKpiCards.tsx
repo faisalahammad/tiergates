@@ -12,12 +12,12 @@ import {
 } from '../services/api/analytics.js';
 import { recoveredSaves } from '../services/recovered-saves.js';
 
-function fmtPct(v: number): string {
+export function fmtPct(v: number): string {
   const pct = v * 100;
   return pct === 100 || pct === 0 ? `${pct}%` : `${pct.toFixed(1)}%`;
 }
 
-function trendBadge(current: number, previous: number) {
+export function trendBadge(current: number, previous: number) {
   if (previous === 0 && current === 0) return null;
   if (previous === 0) return <span class="trend trend--neutral">new</span>;
   const pct = ((current - previous) / previous) * 100;

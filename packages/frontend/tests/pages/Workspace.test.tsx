@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@solidjs/testing-library';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, cleanup } from '@solidjs/testing-library';
 
 const mockNavigate = vi.fn();
 let mockSearchParams: Record<string, string | undefined> = {};
@@ -130,6 +130,7 @@ const { MOCK_FREE_PLAN_REQUESTS_PER_MONTH } = vi.hoisted(() => ({
 
 vi.mock('manifest-shared', () => ({
   AGENT_CATEGORIES: ['personal', 'app', 'coding'],
+  CATEGORY_LABELS: { personal: 'AI agent', app: 'App AI SDK', coding: 'Coding Assistant' },
   FREE_PLAN_REQUESTS_PER_MONTH: MOCK_FREE_PLAN_REQUESTS_PER_MONTH,
   PLAN_LIMITS: {
     free: { requestsPerMonth: MOCK_FREE_PLAN_REQUESTS_PER_MONTH },
@@ -165,6 +166,7 @@ vi.mock('manifest-shared', () => ({
 }));
 
 import Workspace from '../../src/pages/Workspace';
+import { setUiStyle } from '../../src/services/ui-style';
 
 describe('Workspace', () => {
   beforeEach(() => {
@@ -919,5 +921,58 @@ describe('Workspace — view toggle', () => {
     fireEvent.click(trigger);
     fireEvent.click(screen.getByText('Delete'));
     await waitFor(() => expect(container.textContent).toContain('Delete demo-agent'));
+  });
+});
+
+describe('Workspace — Focus layout', () => {
+  const agent = (name: string, extra: Record<string, unknown> = {}) => ({
+    agent_name: name,
+    display_name: name,
+    agent_platform: 'openclaw',
+    agent_category: 'personal',
+    message_count: 1,
+    last_active: '2024-01-01',
+    total_cost: 1,
+    total_tokens: 10,
+    sparkline: [1],
+    ...extra,
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    mockSearchParams = {};
+    setUiStyle('focus');
+    mockGetAgents.mockResolvedValue({
+      agents: [agent('alpha', { total_cost: 1 }), agent('beta', { total_cost: 9 })],
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    setUiStyle('classic');
+  });
+
+  it('shows the list with search and sort instead of the layout toggle', async () => {
+    const { container } = render(() => <Workspace />);
+    expect(container.querySelector('table.data-table')).not.toBeNull();
+    await waitFor(() => expect(container.textContent).toContain('beta'));
+    expect(container.querySelector('.panel__tabs')).toBeNull();
+    expect(container.querySelector('.harness-list')).not.toBeNull();
+    expect(container.textContent).toContain('AI agent');
+  });
+
+  it('filters by search text and reorders by the sort choice', async () => {
+    const { container } = render(() => <Workspace />);
+    await waitFor(() => expect(container.textContent).toContain('beta'));
+    const names = () =>
+      [...container.querySelectorAll('.harness-list tbody a')].map((a) => a.textContent);
+
+    fireEvent.click(screen.getByLabelText('Sort harnesses'));
+    fireEvent.click(screen.getByText('Highest cost'));
+    expect(names()).toEqual(['beta', 'alpha']);
+
+    fireEvent.input(screen.getByLabelText('Search harnesses'), { target: { value: 'alp' } });
+    expect(names()).toEqual(['alpha']);
   });
 });

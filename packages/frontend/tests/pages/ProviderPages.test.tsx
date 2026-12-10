@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@solidjs/testing-library';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setUiStyle } from '../../src/services/ui-style';
 
 const mockSetSearchParams = vi.fn();
 let mockSearchParams: Record<string, string | undefined> = {};
@@ -161,6 +162,7 @@ vi.mock('../../src/services/toast-store.js', () => ({
 import Subscriptions from '../../src/pages/providers/Subscriptions';
 import Byok from '../../src/pages/providers/Byok';
 import LocalProviders from '../../src/pages/providers/Local';
+import AllProviders from '../../src/pages/providers/AllProviders';
 
 const connection = (id: string, label: string, active = true) => ({
   id,
@@ -1116,5 +1118,87 @@ describe('provider pages', () => {
     // jsdom reports zero layout, which reads as "already at the end".
     fireEvent.scroll(body);
     expect(viewport.classList.contains('scroll-panel--at-bottom')).toBe(true);
+  });
+  describe('Focus layout', () => {
+    beforeEach(() => setUiStyle('focus'));
+    afterEach(() => setUiStyle('classic'));
+
+    const pills = () =>
+      Array.from(
+        screen.getByRole('navigation', { name: 'Connection types' }).querySelectorAll('button'),
+        (b) => b.textContent,
+      );
+
+    it('redirects /providers to Usage-based in Classic', () => {
+      setUiStyle('classic');
+      render(() => <AllProviders />);
+      expect(screen.getByTestId('navigate').getAttribute('data-href')).toBe(
+        '/providers/usage-based',
+      );
+    });
+
+    it('lists every connection type on /providers, with no catalog', async () => {
+      render(() => <AllProviders />);
+      await waitFor(() => expect(screen.getByText('· ChatGPT')).toBeDefined());
+      expect(screen.getByText('· Production')).toBeDefined();
+      expect(screen.getByText('· Default')).toBeDefined();
+      expect(screen.getByRole('heading', { name: 'Providers' })).toBeDefined();
+      await waitFor(() =>
+        expect(pills()).toEqual(['All 3', 'Subscription 1', 'Usage-based 1', 'Local 1']),
+      );
+      expect(screen.queryByText('Supported usage-based providers')).toBeNull();
+      // 30d attempts over all three types: 129 + 188 + 188.
+      await waitFor(() => expect(screen.getByText('505')).toBeDefined());
+    });
+
+    it('opens on the page type and recomputes totals per pill', async () => {
+      render(() => <Subscriptions />);
+      await waitFor(() => expect(screen.getByText('· ChatGPT')).toBeDefined());
+      expect(screen.queryByText('· Production')).toBeNull();
+      await waitFor(() => expect(screen.getAllByText('92.2%').length).toBeGreaterThan(0));
+      fireEvent.click(screen.getByText('Usage-based 1'));
+      expect(screen.queryByText('· ChatGPT')).toBeNull();
+      expect(screen.getByText('· Production')).toBeDefined();
+    });
+
+    it('opens the connect modal on the selected pill tab', async () => {
+      render(() => <AllProviders />);
+      await waitFor(() =>
+        expect((screen.getByText('Add provider') as HTMLButtonElement).disabled).toBe(false),
+      );
+      fireEvent.click(screen.getByText('Add provider'));
+      expect(mockProviderSelectModal.mock.lastCall?.[0].initialTab).toBe('api_key');
+      fireEvent.click(screen.getByText('close'));
+
+      fireEvent.click(screen.getByText('Local 1'));
+      fireEvent.click(screen.getByText('Add provider'));
+      expect(mockProviderSelectModal.mock.lastCall?.[0].initialTab).toBe('local');
+    });
+
+    it('opens the custom provider form from the header', async () => {
+      render(() => <Byok />);
+      await waitFor(() =>
+        expect((screen.getByText('Add custom provider') as HTMLButtonElement).disabled).toBe(false),
+      );
+      fireEvent.click(screen.getByText('Add custom provider'));
+      expect(screen.getByTestId('custom-provider-form')).toBeDefined();
+    });
+
+    it('opens a connection page from its row', async () => {
+      render(() => <AllProviders />);
+      fireEvent.click((await screen.findByText('· ChatGPT')).closest('tr')!);
+      expect(mockNavigate).toHaveBeenCalledWith('/providers/connections/sub-openai');
+    });
+
+    it('hides the Local pill in cloud when there is no local connection', async () => {
+      mockIsSelfHosted = false;
+      mockGetGlobalProviders.mockResolvedValue({
+        ...globalProvidersResponse,
+        providers: globalProvidersResponse.providers.filter((p) => p.auth_type !== 'local'),
+      });
+      render(() => <AllProviders />);
+      await waitFor(() => expect(screen.getByText('· ChatGPT')).toBeDefined());
+      expect(pills()).toEqual(['All 2', 'Subscription 1', 'Usage-based 1']);
+    });
   });
 });

@@ -60,6 +60,15 @@ import '../../styles/connection-detail.css';
 import { getModelDisplayName } from '../../services/model-display.js';
 import CustomProviderForm from '../../components/CustomProviderForm.jsx';
 import '../../styles/routing.css';
+import '../../styles/agents.css';
+import { uiStyle } from '../../services/ui-style.js';
+
+type DetailTab = 'requests' | 'models' | 'harnesses';
+const DETAIL_TABS: { id: DetailTab; label: string }[] = [
+  { id: 'requests', label: 'Requests' },
+  { id: 'models', label: 'Models' },
+  { id: 'harnesses', label: 'Harnesses' },
+];
 
 const AUTH_TYPE_LABELS: Record<string, string> = {
   subscription: 'Subscriptions',
@@ -179,13 +188,23 @@ const ConnectionDetail: Component = () => {
 
   // Deep links into the Requests log, scoped to THIS connection and the
   // card's current window, so the list matches what the card counted.
+  // Focus layout: summary line instead of stat cards, and tabs instead of
+  // three stacked tables.
+  const focus = () => uiStyle() === 'focus';
+  const [detailTab, setDetailTab] = createSignal<DetailTab>('requests');
+  const showSection = (tab: DetailTab) => !focus() || detailTab() === tab;
+
   const requestsLink = (extra: string) =>
     `/messages?connections=${encodeURIComponent(params.connectionId)}&range=${chartRange()}${extra}`;
   const viewMore = () => <span class="view-more-link">View more</span>;
 
+  // Focus has one Providers page, so every connection goes back there.
   const backLink = () =>
-    BACK_LINKS[conn()?.auth_type ?? 'subscription'] ?? '/providers/subscriptions';
-  const backLabel = () => AUTH_TYPE_LABELS[conn()?.auth_type ?? 'subscription'] ?? 'Providers';
+    focus()
+      ? '/providers'
+      : (BACK_LINKS[conn()?.auth_type ?? 'subscription'] ?? '/providers/subscriptions');
+  const backLabel = () =>
+    focus() ? 'Providers' : (AUTH_TYPE_LABELS[conn()?.auth_type ?? 'subscription'] ?? 'Providers');
 
   // Set breadcrumb for Header
   createEffect(() => {
@@ -839,91 +858,121 @@ const ConnectionDetail: Component = () => {
               {/* Attempt world cards: the connection's own numbers on the
                   filtered period. Fallback retries exist for everyone;
                   autofixed attempts only exist with the Doctor version. */}
-              <div class="overview-stats overview-stats--5" style="margin-bottom: 16px;">
-                <div class="overview-stat-card">
-                  <span class="overview-stat-card__label">
-                    Success rate
-                    <InfoTooltip text={CONNECTION_SUCCESS_RATE_TOOLTIP} />
-                  </span>
-                  <div class="overview-stat-card__value-row">
-                    <span class="overview-stat-card__value">
+              <Show
+                when={!focus()}
+                fallback={
+                  <p class="connection-focus-summary">
+                    <A href={requestsLink('')}>
+                      {formatNumber(breakdown()?.attempts ?? 0)} attempts
+                    </A>
+                    <span>
                       {(() => {
                         const b = breakdown();
                         const rate = b
                           ? attemptSuccessRate({ attempts: b.attempts, succeeded: b.succeeded })
                           : null;
                         return rate == null ? '—' : `${(rate * 100).toFixed(1)}%`;
-                      })()}
+                      })()}{' '}
+                      success
                     </span>
+                    <A href={requestsLink('&attempts=has_failed')}>
+                      {formatNumber(breakdown()?.failed ?? 0)} failed
+                    </A>
+                    <A href={requestsLink('&trigger=fallback')}>
+                      {formatNumber(breakdown()?.fallback_retries ?? 0)} fallback retries
+                    </A>
+                    <A href={requestsLink('&trigger=autofix')}>
+                      {formatNumber(breakdown()?.autofix_attempts ?? 0)} autofixed
+                    </A>
+                  </p>
+                }
+              >
+                <div class="overview-stats overview-stats--5" style="margin-bottom: 16px;">
+                  <div class="overview-stat-card">
+                    <span class="overview-stat-card__label">
+                      Success rate
+                      <InfoTooltip text={CONNECTION_SUCCESS_RATE_TOOLTIP} />
+                    </span>
+                    <div class="overview-stat-card__value-row">
+                      <span class="overview-stat-card__value">
+                        {(() => {
+                          const b = breakdown();
+                          const rate = b
+                            ? attemptSuccessRate({ attempts: b.attempts, succeeded: b.succeeded })
+                            : null;
+                          return rate == null ? '—' : `${(rate * 100).toFixed(1)}%`;
+                        })()}
+                      </span>
+                    </div>
                   </div>
+                  <A
+                    class="overview-stat-card"
+                    style="text-decoration: none;"
+                    title="View the requests holding these succeeded attempts"
+                    href={requestsLink('&attempts=has_succeeded')}
+                  >
+                    <span class="overview-stat-card__label">Succeeded attempts</span>
+                    <div class="overview-stat-card__value-row">
+                      <span class="overview-stat-card__value">
+                        {formatNumber(breakdown()?.succeeded ?? 0)}
+                      </span>
+                      {viewMore()}
+                    </div>
+                  </A>
+                  <A
+                    class="overview-stat-card"
+                    style="text-decoration: none;"
+                    title="View the requests holding these failed attempts"
+                    href={requestsLink('&attempts=has_failed')}
+                  >
+                    <span class="overview-stat-card__label">Failed attempts</span>
+                    <div class="overview-stat-card__value-row">
+                      <span class="overview-stat-card__value">
+                        {formatNumber(breakdown()?.failed ?? 0)}
+                      </span>
+                      {viewMore()}
+                    </div>
+                  </A>
+                  <A
+                    class="overview-stat-card"
+                    style="text-decoration: none;"
+                    title="View the requests where this connection ran a fallback retry"
+                    href={requestsLink('&trigger=fallback')}
+                  >
+                    <span class="overview-stat-card__label">Fallback retries</span>
+                    <div class="overview-stat-card__value-row">
+                      <span class="overview-stat-card__value">
+                        {formatNumber(breakdown()?.fallback_retries ?? 0)}
+                      </span>
+                      <Show when={(breakdown()?.fallback_retries ?? 0) > 0}>
+                        <span style="color: hsl(var(--muted-foreground)); font-size: var(--font-size-xs);">
+                          {formatNumber(breakdown()?.fallback_retries_succeeded ?? 0)} succeeded
+                        </span>
+                      </Show>
+                      {viewMore()}
+                    </div>
+                  </A>
+                  <A
+                    class="overview-stat-card"
+                    style="text-decoration: none;"
+                    title="View the requests where this connection ran an autofixed attempt"
+                    href={requestsLink('&trigger=autofix')}
+                  >
+                    <span class="overview-stat-card__label">Autofixed attempts</span>
+                    <div class="overview-stat-card__value-row">
+                      <span class="overview-stat-card__value">
+                        {formatNumber(breakdown()?.autofix_attempts ?? 0)}
+                      </span>
+                      <Show when={(breakdown()?.autofix_attempts ?? 0) > 0}>
+                        <span style="color: hsl(var(--muted-foreground)); font-size: var(--font-size-xs);">
+                          {formatNumber(breakdown()?.autofix_attempts_succeeded ?? 0)} succeeded
+                        </span>
+                      </Show>
+                      {viewMore()}
+                    </div>
+                  </A>
                 </div>
-                <A
-                  class="overview-stat-card"
-                  style="text-decoration: none;"
-                  title="View the requests holding these succeeded attempts"
-                  href={requestsLink('&attempts=has_succeeded')}
-                >
-                  <span class="overview-stat-card__label">Succeeded attempts</span>
-                  <div class="overview-stat-card__value-row">
-                    <span class="overview-stat-card__value">
-                      {formatNumber(breakdown()?.succeeded ?? 0)}
-                    </span>
-                    {viewMore()}
-                  </div>
-                </A>
-                <A
-                  class="overview-stat-card"
-                  style="text-decoration: none;"
-                  title="View the requests holding these failed attempts"
-                  href={requestsLink('&attempts=has_failed')}
-                >
-                  <span class="overview-stat-card__label">Failed attempts</span>
-                  <div class="overview-stat-card__value-row">
-                    <span class="overview-stat-card__value">
-                      {formatNumber(breakdown()?.failed ?? 0)}
-                    </span>
-                    {viewMore()}
-                  </div>
-                </A>
-                <A
-                  class="overview-stat-card"
-                  style="text-decoration: none;"
-                  title="View the requests where this connection ran a fallback retry"
-                  href={requestsLink('&trigger=fallback')}
-                >
-                  <span class="overview-stat-card__label">Fallback retries</span>
-                  <div class="overview-stat-card__value-row">
-                    <span class="overview-stat-card__value">
-                      {formatNumber(breakdown()?.fallback_retries ?? 0)}
-                    </span>
-                    <Show when={(breakdown()?.fallback_retries ?? 0) > 0}>
-                      <span style="color: hsl(var(--muted-foreground)); font-size: var(--font-size-xs);">
-                        {formatNumber(breakdown()?.fallback_retries_succeeded ?? 0)} succeeded
-                      </span>
-                    </Show>
-                    {viewMore()}
-                  </div>
-                </A>
-                <A
-                  class="overview-stat-card"
-                  style="text-decoration: none;"
-                  title="View the requests where this connection ran an autofixed attempt"
-                  href={requestsLink('&trigger=autofix')}
-                >
-                  <span class="overview-stat-card__label">Autofixed attempts</span>
-                  <div class="overview-stat-card__value-row">
-                    <span class="overview-stat-card__value">
-                      {formatNumber(breakdown()?.autofix_attempts ?? 0)}
-                    </span>
-                    <Show when={(breakdown()?.autofix_attempts ?? 0) > 0}>
-                      <span style="color: hsl(var(--muted-foreground)); font-size: var(--font-size-xs);">
-                        {formatNumber(breakdown()?.autofix_attempts_succeeded ?? 0)} succeeded
-                      </span>
-                    </Show>
-                    {viewMore()}
-                  </div>
-                </A>
-              </div>
+              </Show>
 
               {/* Chart */}
               <Show when={analytics()}>
@@ -1021,226 +1070,251 @@ const ConnectionDetail: Component = () => {
                 })()}
               </Show>
 
-              {/* Recent Requests (full width) */}
-              <div class="panel scroll-panel" style="margin-bottom: 24px;">
-                <div
-                  class="panel__title"
-                  style="display: flex; justify-content: space-between; align-items: center;"
-                >
-                  Recent Requests
-                </div>
-                <Show
-                  when={detail()!.recent_messages.length > 0}
-                  fallback={
-                    <div style="padding: 24px 16px; color: hsl(var(--muted-foreground)); font-size: var(--font-size-sm); text-align: center;">
-                      No requests yet.
-                    </div>
-                  }
-                >
-                  <div class="scroll-panel__body" onScroll={toggleScrollFade}>
-                    <table class="data-table">
-                      <thead>
-                        <tr>
-                          <th>Date</th>
-                          <th>Request ID</th>
-                          <th>Model</th>
-                          <th>Tokens</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <For each={detail()!.recent_messages}>
-                          {(msg: any) => (
-                            <tr>
-                              <td style="white-space: nowrap;">
-                                {msg.timestamp ? formatTimeAgo(msg.timestamp) : '—'}
-                              </td>
-                              <td style="font-family: var(--font-mono, monospace); font-size: var(--font-size-xs); color: hsl(var(--muted-foreground));">
-                                {msg.request_id ? msg.request_id.slice(0, 8) : '—'}
-                              </td>
-                              <td style="max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                                <span style="display: inline-flex; align-items: center; gap: 4px;">
-                                  {msg.model ? (
-                                    <>
-                                      <span style="display: inline-flex; flex-shrink: 0; position: relative; width: 14px; height: 14px;">
-                                        {providerIcon(msg.provider ?? connection().provider, 14)}
-                                      </span>
-                                      {getModelDisplayName(msg.model)}
-                                    </>
-                                  ) : (
-                                    '—'
-                                  )}
-                                </span>
-                              </td>
-                              <td>
-                                {formatNumber((msg.input_tokens ?? 0) + (msg.output_tokens ?? 0))}
-                              </td>
-                            </tr>
-                          )}
-                        </For>
-                      </tbody>
-                    </table>
-                  </div>
-                </Show>
-              </div>
+              <Show when={focus()}>
+                <nav class="harness-subnav" aria-label="Connection details">
+                  <For each={DETAIL_TABS}>
+                    {(tab) => (
+                      <button
+                        type="button"
+                        class="chart-card__filter-btn"
+                        classList={{ 'chart-card__filter-btn--active': detailTab() === tab.id }}
+                        aria-pressed={detailTab() === tab.id}
+                        onClick={() => setDetailTab(tab.id)}
+                      >
+                        {tab.label}
+                      </button>
+                    )}
+                  </For>
+                </nav>
+              </Show>
 
-              {/* Models (full width) */}
-              <div class="panel scroll-panel" style="margin-bottom: 24px;">
-                <div class="panel__title">Models</div>
-                <Show
-                  when={detail()!.model_usage.length > 0}
-                  fallback={
-                    <div style="padding: 24px 16px; color: hsl(var(--muted-foreground)); font-size: var(--font-size-sm); text-align: center;">
-                      No model usage data yet.
-                    </div>
-                  }
-                >
-                  <div class="scroll-panel__body" onScroll={toggleScrollFade}>
-                    <table class="data-table">
-                      <thead>
-                        <tr>
-                          <th>Model</th>
-                          <th>Tokens</th>
-                          <th>% of total</th>
-                          <Show when={isByok()}>
-                            <th>Cost</th>
-                          </Show>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <For each={detail()!.model_usage}>
-                          {(m) => (
-                            <tr>
-                              <td style="font-weight: 500; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                                {m.model}
-                              </td>
-                              <td>{formatNumber(m.tokens)}</td>
-                              <td>
-                                <div style="display: flex; align-items: center; gap: 8px;">
-                                  <div style="width: 60px; height: 6px; background: hsl(var(--muted)); border-radius: 3px; overflow: hidden;">
-                                    <div
-                                      style={{
-                                        width: `${m.pct_of_total}%`,
-                                        height: '100%',
-                                        background: 'hsl(var(--success))',
-                                        'border-radius': '3px',
-                                      }}
-                                    />
-                                  </div>
-                                  <span style="color: hsl(var(--muted-foreground)); font-size: var(--font-size-xs);">
-                                    {m.pct_of_total}%
-                                  </span>
-                                </div>
-                              </td>
-                              <Show when={isByok()}>
-                                <td style="font-weight: 600; color: hsl(var(--foreground));">
-                                  {formatCost(m.cost) ?? '$0.00'}
+              <Show when={showSection('requests')}>
+                {/* Recent Requests (full width) */}
+                <div class="panel scroll-panel" style="margin-bottom: 24px;">
+                  <div
+                    class="panel__title"
+                    style="display: flex; justify-content: space-between; align-items: center;"
+                  >
+                    Recent Requests
+                  </div>
+                  <Show
+                    when={detail()!.recent_messages.length > 0}
+                    fallback={
+                      <div style="padding: 24px 16px; color: hsl(var(--muted-foreground)); font-size: var(--font-size-sm); text-align: center;">
+                        No requests yet.
+                      </div>
+                    }
+                  >
+                    <div class="scroll-panel__body" onScroll={toggleScrollFade}>
+                      <table class="data-table">
+                        <thead>
+                          <tr>
+                            <th>Date</th>
+                            <th>Request ID</th>
+                            <th>Model</th>
+                            <th>Tokens</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <For each={detail()!.recent_messages}>
+                            {(msg: any) => (
+                              <tr>
+                                <td style="white-space: nowrap;">
+                                  {msg.timestamp ? formatTimeAgo(msg.timestamp) : '—'}
                                 </td>
-                              </Show>
-                            </tr>
-                          )}
-                        </For>
-                      </tbody>
-                    </table>
-                  </div>
-                </Show>
-              </div>
-
-              {/* Harnesses (full width) */}
-              <div class="panel scroll-panel" style="margin-bottom: 0;">
-                <div class="panel__title">Harnesses</div>
-                <Show
-                  when={detail()!.agents.length > 0}
-                  fallback={
-                    <div style="padding: 24px 16px; color: hsl(var(--muted-foreground)); font-size: var(--font-size-sm); text-align: center;">
-                      No harnesses have used this provider yet.
-                    </div>
-                  }
-                >
-                  <div class="scroll-panel__body" onScroll={toggleScrollFade}>
-                    <table class="data-table">
-                      <thead>
-                        <tr>
-                          <th>Harness</th>
-                          <th>Tokens (30d)</th>
-                          <th>% of total</th>
-                          <Show when={isByok()}>
-                            <th>Cost (30d)</th>
-                          </Show>
-                          <th class="rel-col">
-                            Total attempts
-                            <InfoTooltip text={totalAttemptsTooltip(true)} />
-                          </th>
-                          <th class="rel-col">
-                            Success rate
-                            <InfoTooltip text={CONNECTION_HARNESS_SUCCESS_RATE_TOOLTIP} />
-                          </th>
-                          <th>Last used</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <For each={detail()!.agents}>
-                          {(agent) => (
-                            <tr>
-                              <td>
-                                <A
-                                  href={`/harnesses/${encodeURIComponent(agent.agent_name)}`}
-                                  style="text-decoration: none; color: hsl(var(--foreground)); font-weight: 500; display: flex; align-items: center; gap: 8px;"
-                                >
-                                  <Show when={platformIcon(agent.agent_platform, null)}>
-                                    <img
-                                      src={platformIcon(agent.agent_platform, null)!}
-                                      alt=""
-                                      width="16"
-                                      height="16"
-                                      class="platform-icon"
-                                      style="border-radius: 3px;"
-                                    />
-                                  </Show>
-                                  {agent.agent_name}
-                                </A>
-                              </td>
-                              <td>{formatNumber(agent.tokens_30d)}</td>
-                              <td>
-                                <div style="display: flex; align-items: center; gap: 8px;">
-                                  <div style="width: 60px; height: 6px; background: hsl(var(--muted)); border-radius: 3px; overflow: hidden;">
-                                    <div
-                                      style={{
-                                        width: `${agent.pct_of_total}%`,
-                                        height: '100%',
-                                        background: 'hsl(var(--success))',
-                                        'border-radius': '3px',
-                                      }}
-                                    />
-                                  </div>
-                                  <span style="color: hsl(var(--muted-foreground)); font-size: var(--font-size-xs);">
-                                    {agent.pct_of_total}%
+                                <td style="font-family: var(--font-mono, monospace); font-size: var(--font-size-xs); color: hsl(var(--muted-foreground));">
+                                  {msg.request_id ? msg.request_id.slice(0, 8) : '—'}
+                                </td>
+                                <td style="max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                  <span style="display: inline-flex; align-items: center; gap: 4px;">
+                                    {msg.model ? (
+                                      <>
+                                        <span style="display: inline-flex; flex-shrink: 0; position: relative; width: 14px; height: 14px;">
+                                          {providerIcon(msg.provider ?? connection().provider, 14)}
+                                        </span>
+                                        {getModelDisplayName(msg.model)}
+                                      </>
+                                    ) : (
+                                      '—'
+                                    )}
                                   </span>
-                                </div>
-                              </td>
-                              <Show when={isByok()}>
-                                <td>{formatCost(agent.cost_30d) ?? '$0.00'}</td>
-                              </Show>
-                              <td class="rel-col">{formatNumber(agent.attempts_30d ?? 0)}</td>
-                              <td class="rel-col">
-                                {(() => {
-                                  const rate = attemptSuccessRate({
-                                    attempts: agent.attempts_30d ?? 0,
-                                    succeeded: agent.succeeded_30d,
-                                  });
-                                  return rate == null ? '—' : `${(rate * 100).toFixed(1)}%`;
-                                })()}
-                              </td>
-                              <td style="color: hsl(var(--muted-foreground));">
-                                {agent.last_used ? formatTimeAgo(agent.last_used) : '—'}
-                              </td>
-                            </tr>
-                          )}
-                        </For>
-                      </tbody>
-                    </table>
-                  </div>
-                </Show>
-              </div>
+                                </td>
+                                <td>
+                                  {formatNumber((msg.input_tokens ?? 0) + (msg.output_tokens ?? 0))}
+                                </td>
+                              </tr>
+                            )}
+                          </For>
+                        </tbody>
+                      </table>
+                    </div>
+                  </Show>
+                </div>
+              </Show>
+
+              <Show when={showSection('models')}>
+                {/* Models (full width) */}
+                <div class="panel scroll-panel" style="margin-bottom: 24px;">
+                  <div class="panel__title">Models</div>
+                  <Show
+                    when={detail()!.model_usage.length > 0}
+                    fallback={
+                      <div style="padding: 24px 16px; color: hsl(var(--muted-foreground)); font-size: var(--font-size-sm); text-align: center;">
+                        No model usage data yet.
+                      </div>
+                    }
+                  >
+                    <div class="scroll-panel__body" onScroll={toggleScrollFade}>
+                      <table class="data-table">
+                        <thead>
+                          <tr>
+                            <th>Model</th>
+                            <th>Tokens</th>
+                            <th>% of total</th>
+                            <Show when={isByok()}>
+                              <th>Cost</th>
+                            </Show>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <For each={detail()!.model_usage}>
+                            {(m) => (
+                              <tr>
+                                <td style="font-weight: 500; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                  {m.model}
+                                </td>
+                                <td>{formatNumber(m.tokens)}</td>
+                                <td>
+                                  <div style="display: flex; align-items: center; gap: 8px;">
+                                    <div style="width: 60px; height: 6px; background: hsl(var(--muted)); border-radius: 3px; overflow: hidden;">
+                                      <div
+                                        style={{
+                                          width: `${m.pct_of_total}%`,
+                                          height: '100%',
+                                          background: 'hsl(var(--success))',
+                                          'border-radius': '3px',
+                                        }}
+                                      />
+                                    </div>
+                                    <span style="color: hsl(var(--muted-foreground)); font-size: var(--font-size-xs);">
+                                      {m.pct_of_total}%
+                                    </span>
+                                  </div>
+                                </td>
+                                <Show when={isByok()}>
+                                  <td style="font-weight: 600; color: hsl(var(--foreground));">
+                                    {formatCost(m.cost) ?? '$0.00'}
+                                  </td>
+                                </Show>
+                              </tr>
+                            )}
+                          </For>
+                        </tbody>
+                      </table>
+                    </div>
+                  </Show>
+                </div>
+              </Show>
+
+              <Show when={showSection('harnesses')}>
+                {/* Harnesses (full width) */}
+                <div class="panel scroll-panel" style="margin-bottom: 0;">
+                  <div class="panel__title">Harnesses</div>
+                  <Show
+                    when={detail()!.agents.length > 0}
+                    fallback={
+                      <div style="padding: 24px 16px; color: hsl(var(--muted-foreground)); font-size: var(--font-size-sm); text-align: center;">
+                        No harnesses have used this provider yet.
+                      </div>
+                    }
+                  >
+                    <div class="scroll-panel__body" onScroll={toggleScrollFade}>
+                      <table class="data-table">
+                        <thead>
+                          <tr>
+                            <th>Harness</th>
+                            <th>Tokens (30d)</th>
+                            <th>% of total</th>
+                            <Show when={isByok()}>
+                              <th>Cost (30d)</th>
+                            </Show>
+                            <th class="rel-col">
+                              Total attempts
+                              <InfoTooltip text={totalAttemptsTooltip(true)} />
+                            </th>
+                            <th class="rel-col">
+                              Success rate
+                              <InfoTooltip text={CONNECTION_HARNESS_SUCCESS_RATE_TOOLTIP} />
+                            </th>
+                            <th>Last used</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <For each={detail()!.agents}>
+                            {(agent) => (
+                              <tr>
+                                <td>
+                                  <A
+                                    href={`/harnesses/${encodeURIComponent(agent.agent_name)}`}
+                                    style="text-decoration: none; color: hsl(var(--foreground)); font-weight: 500; display: flex; align-items: center; gap: 8px;"
+                                  >
+                                    <Show when={platformIcon(agent.agent_platform, null)}>
+                                      <img
+                                        src={platformIcon(agent.agent_platform, null)!}
+                                        alt=""
+                                        width="16"
+                                        height="16"
+                                        class="platform-icon"
+                                        style="border-radius: 3px;"
+                                      />
+                                    </Show>
+                                    {agent.agent_name}
+                                  </A>
+                                </td>
+                                <td>{formatNumber(agent.tokens_30d)}</td>
+                                <td>
+                                  <div style="display: flex; align-items: center; gap: 8px;">
+                                    <div style="width: 60px; height: 6px; background: hsl(var(--muted)); border-radius: 3px; overflow: hidden;">
+                                      <div
+                                        style={{
+                                          width: `${agent.pct_of_total}%`,
+                                          height: '100%',
+                                          background: 'hsl(var(--success))',
+                                          'border-radius': '3px',
+                                        }}
+                                      />
+                                    </div>
+                                    <span style="color: hsl(var(--muted-foreground)); font-size: var(--font-size-xs);">
+                                      {agent.pct_of_total}%
+                                    </span>
+                                  </div>
+                                </td>
+                                <Show when={isByok()}>
+                                  <td>{formatCost(agent.cost_30d) ?? '$0.00'}</td>
+                                </Show>
+                                <td class="rel-col">{formatNumber(agent.attempts_30d ?? 0)}</td>
+                                <td class="rel-col">
+                                  {(() => {
+                                    const rate = attemptSuccessRate({
+                                      attempts: agent.attempts_30d ?? 0,
+                                      succeeded: agent.succeeded_30d,
+                                    });
+                                    return rate == null ? '—' : `${(rate * 100).toFixed(1)}%`;
+                                  })()}
+                                </td>
+                                <td style="color: hsl(var(--muted-foreground));">
+                                  {agent.last_used ? formatTimeAgo(agent.last_used) : '—'}
+                                </td>
+                              </tr>
+                            )}
+                          </For>
+                        </tbody>
+                      </table>
+                    </div>
+                  </Show>
+                </div>
+              </Show>
+
               {/* Manage connection modal */}
               <Show when={showManageModal()}>
                 <Show

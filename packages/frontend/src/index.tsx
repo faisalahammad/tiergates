@@ -46,6 +46,7 @@ const ConnectProvider = lazyReload(() => import('./pages/ConnectProvider.jsx'));
 const Subscriptions = lazyReload(() => import('./pages/providers/Subscriptions.jsx'));
 const Byok = lazyReload(() => import('./pages/providers/Byok.jsx'));
 const LocalProviders = lazyReload(() => import('./pages/providers/Local.jsx'));
+const AllProviders = lazyReload(() => import('./pages/providers/AllProviders.jsx'));
 const ConnectionDetail = lazyReload(() => import('./pages/providers/ConnectionDetail.jsx'));
 const McpServer = lazyReload(() => import('./pages/integrations/McpServer.jsx'));
 const Cli = lazyReload(() => import('./pages/integrations/Cli.jsx'));
@@ -90,6 +91,7 @@ render(
           <Route path="/messages" component={MessageLog} />
           <Route path="/harnesses" component={Workspace} />
           <Route path="/playground" component={Playground} />
+          <Route path="/providers" component={AllProviders} />
           <Route path="/providers/subscriptions" component={Subscriptions} />
           <Route path="/providers/usage-based" component={Byok} />
           <Route path="/providers/local" component={LocalProviders} />

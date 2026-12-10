@@ -117,3 +117,22 @@
     min-width: 0;
   }
 }
+
+/* Focus layout: one summary line in place of the attempt stat cards */
+.connection-focus-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-xs) var(--gap-md);
+  margin: 0 0 16px;
+  font-size: var(--font-size-sm);
+  color: hsl(var(--muted-foreground));
+}
+
+.connection-focus-summary a {
+  color: hsl(var(--foreground));
+  text-decoration: none;
+}
+
+.connection-focus-summary a:hover {
+  text-decoration: underline;
+}

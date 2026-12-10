@@ -517,3 +517,194 @@
     word-break: break-all;
   }
 }
+
+.theme-picker__badge {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: hsl(var(--muted));
+  color: hsl(var(--muted-foreground));
+  font-size: var(--font-size-3xs);
+  font-weight: 600;
+}
+
+/* ── Focus harness list ─────────────────────────────── */
+.harness-search {
+  height: 32px;
+  width: 200px;
+  padding: 0 var(--gap-sm);
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-size: var(--font-size-sm);
+}
+
+.harness-search:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+
+.harness-list__category {
+  margin-left: var(--gap-sm);
+  color: hsl(var(--muted-foreground));
+  font-size: var(--font-size-xs);
+}
+
+.harness-list__muted {
+  color: hsl(var(--muted-foreground));
+}
+
+.harness-list__trend svg {
+  display: block;
+}
+
+.harness-list__idle-toggle td {
+  padding-top: var(--gap-xs);
+  padding-bottom: var(--gap-xs);
+}
+
+/* Focus harness detail: 7-day summary strip and settings sub-nav */
+.harness-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--gap-sm);
+  margin-top: 16px;
+}
+
+.harness-summary__stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: hsl(var(--muted));
+}
+
+.harness-summary__value {
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+}
+
+.harness-summary__label {
+  font-size: var(--font-size-xs);
+  color: hsl(var(--muted-foreground));
+}
+
+.harness-subnav {
+  display: flex;
+  gap: var(--gap-sm);
+  margin-bottom: 20px;
+}
+
+.harness-subnav a {
+  text-decoration: none;
+}
+
+/* Focus account page: section nav beside one short column */
+.account-focus {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: var(--gap-lg);
+  align-items: start;
+}
+
+.account-focus__nav {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.account-focus__nav button {
+  text-align: left;
+  padding: 6px 10px;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  color: hsl(var(--muted-foreground));
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.account-focus__nav button:hover {
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
+}
+
+.account-focus__body section {
+  scroll-margin-top: 16px;
+}
+
+.account-focus__who {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-md);
+}
+
+.account-focus__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--muted));
+  font-weight: 600;
+}
+
+.account-focus__subtitle {
+  margin: 16px 0 6px;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.account-focus__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 0;
+  border-top: 1px solid hsl(var(--border));
+  font-size: var(--font-size-sm);
+}
+
+.account-focus__columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-sm);
+}
+
+.account-password-dialog {
+  max-width: 520px;
+  width: 100%;
+  padding: 20px;
+}
+
+.account-password-dialog__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.account-password-dialog__header .settings-section__title {
+  margin: 0;
+}
+
+@media (max-width: 720px) {
+  .account-focus {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .account-focus__nav {
+    position: static;
+    flex-direction: row;
+  }
+}
+
+.account-focus__stack {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--gap-sm);
+}

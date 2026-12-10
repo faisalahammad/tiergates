@@ -221,6 +221,47 @@ describe('analytics chart surface components', () => {
     noTab.unmount();
   });
 
+  it('renders pill tabs in compact mode and switches tabs', () => {
+    const onTabChange = vi.fn();
+    const { container, unmount } = render(() => (
+      <UnifiedChartCard
+        compact
+        activeTab="requests"
+        onTabChange={onTabChange}
+        requestsValue={5}
+        requestsTrendPct={0}
+        requestStatusTimeseries={{ range: '24h', by: 'disposition', keys: [], buckets: [] }}
+        costValue={1}
+        tokensValue={0}
+        tokensTrendPct={0}
+        range="24h"
+      />
+    ));
+    expect(container.querySelector('.chart-card__header')).toBeNull();
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.map((t) => t.textContent)).toEqual(['Requests', 'Cost', 'Tokens']);
+    expect(tabs[0]!.getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(tabs[1]!);
+    expect(onTabChange).toHaveBeenCalledWith('cost');
+    expect(screen.getByText('No request data for this time range')).toBeDefined();
+    unmount();
+
+    const noCost = render(() => (
+      <UnifiedChartCard
+        compact
+        activeTab="tokens"
+        onTabChange={vi.fn()}
+        requestsValue={0}
+        requestsTrendPct={0}
+        tokensValue={0}
+        tokensTrendPct={0}
+        range="24h"
+      />
+    ));
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Requests', 'Tokens']);
+    noCost.unmount();
+  });
+
   it('orders disposition series success → healed → fallback → error (legend and stack)', async () => {
     // Backend delivers keys in an arbitrary order; the chart must normalize.
     const { container, unmount } = render(() => (

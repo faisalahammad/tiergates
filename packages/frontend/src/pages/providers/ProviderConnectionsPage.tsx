@@ -28,14 +28,9 @@ import { renameProviderKey } from '../../services/api/routing.js';
 import type { AuthType, CustomProviderData, RoutingProvider } from '../../services/api.js';
 import type { CustomProviderPrefill, ProviderDeepLink } from '../../services/routing-params.js';
 import { PROVIDERS, subscriptionCatalog, type ProviderDef } from '../../services/providers.js';
-import {
-  customProviderColor,
-  formatCost,
-  formatNumber,
-  formatTimeAgo,
-} from '../../services/formatters.js';
+import { formatCost, formatNumber, formatTimeAgo } from '../../services/formatters.js';
 import InfoTooltip from '../../components/InfoTooltip.jsx';
-import { providerIcon } from '../../components/ProviderIcon.jsx';
+import ProviderMark from '../../components/ProviderMark.jsx';
 import { toast } from '../../services/toast-store.js';
 import ProviderSelectModal from '../../components/ProviderSelectModal.jsx';
 import CustomProviderForm from '../../components/CustomProviderForm.jsx';
@@ -47,12 +42,20 @@ import {
 } from '../../services/api/analytics.js';
 import '../../styles/routing.css';
 import '../../styles/analytics-overview.css';
+import { uiStyle } from '../../services/ui-style.js';
+import { checkIsSelfHosted } from '../../services/setup-status.js';
+import ProviderFocusList, {
+  type ProviderFocusRow,
+  type ProviderTypeFilter,
+} from '../../components/ProviderFocusList.jsx';
 
 type ProviderPageKind = 'subscriptions' | 'byok' | 'local';
 type ViewMode = 'list' | 'grid';
 
 interface ProviderConnectionsPageProps {
   kind: ProviderPageKind;
+  /** Focus layout only: which type pill starts selected (defaults to the page's type). */
+  initialFilter?: ProviderTypeFilter;
 }
 
 interface AgentRow {
@@ -178,37 +181,6 @@ const StatusBadge: Component<{ active: boolean }> = (props) => (
   </Show>
 );
 
-const ProviderMark: Component<{ providerId: string; name: string; size?: number }> = (props) => {
-  const size = () => props.size ?? 20;
-  return (
-    <Show
-      when={providerIcon(props.providerId, size())}
-      fallback={
-        <span
-          style={{
-            display: 'inline-flex',
-            'align-items': 'center',
-            'justify-content': 'center',
-            width: `${size()}px`,
-            height: `${size()}px`,
-            'border-radius': '4px',
-            'font-size': size() > 20 ? '12px' : '11px',
-            'font-weight': '600',
-            color: 'white',
-            background: customProviderColor(props.name || props.providerId),
-          }}
-        >
-          {(props.name || props.providerId).charAt(0).toUpperCase()}
-        </span>
-      }
-    >
-      <span style={`display: flex; align-items: center; width: ${size()}px; height: ${size()}px;`}>
-        {providerIcon(props.providerId, size())}
-      </span>
-    </Show>
-  );
-};
-
 const ListIcon: Component = () => (
   <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
     <path d="M4 6h16v2H4zM4 11h16v2H4zM4 16h16v2H4z" />
@@ -247,6 +219,15 @@ const ProviderConnectionsPage: Component<ProviderConnectionsPageProps> = (props)
     }
   };
   const [searchParams, setSearchParams] = useSearchParams();
+
+  // Focus layout shows every connection type on one list, filtered by pills.
+  const focus = () => uiStyle() === 'focus';
+  const [typeFilter, setTypeFilter] = createSignal<ProviderTypeFilter>(
+    props.initialFilter ?? PAGE_COPY[props.kind].authType,
+  );
+  const [selfHosted] = createResource(() => focus() || undefined, checkIsSelfHosted);
+  const inFilter = (authType: string | null | undefined) =>
+    !focus() || typeFilter() === 'all' || authType === typeFilter();
 
   // Inline rename state
   const [renamingId, setRenamingId] = createSignal<string | null>(null);
@@ -384,7 +365,13 @@ const ProviderConnectionsPage: Component<ProviderConnectionsPageProps> = (props)
   );
 
   const connectedSummaries = () =>
-    (data()?.providers ?? []).filter((provider) => provider.auth_type === copy().authType);
+    (data()?.providers ?? []).filter(
+      (provider) => focus() || provider.auth_type === copy().authType,
+    );
+
+  // The summaries behind the header totals: the page's type, or the pill in Focus.
+  const scopedSummaries = () =>
+    connectedSummaries().filter((summary) => inFilter(summary.auth_type));
 
   const hasUsage = (summary: TenantProviderSummary) =>
     summary.consumption_tokens > 0 || summary.consumption_messages > 0;
@@ -426,7 +413,7 @@ const ProviderConnectionsPage: Component<ProviderConnectionsPageProps> = (props)
           // A saved local server replaces the retired built-in row. Its history
           // still contributes to the page totals through connectedSummaries.
           if (activeLocalServers().has(summary.provider)) continue;
-          if (props.kind !== 'subscriptions' && !hasUsage(summary)) continue;
+          if (summary.auth_type !== 'subscription' && !hasUsage(summary)) continue;
         }
         rows.push({
           summary,
@@ -458,17 +445,17 @@ const ProviderConnectionsPage: Component<ProviderConnectionsPageProps> = (props)
     activeLocalServers().has(provider.id) ? 'Edit' : copy().addLabel;
 
   const totalApiCost = createMemo(() =>
-    connectedSummaries().reduce((sum, summary) => sum + summary.consumption_cost, 0),
+    scopedSummaries().reduce((sum, summary) => sum + summary.consumption_cost, 0),
   );
 
   // Attempt-world totals for the header cards: summed over THIS page's rows
   // (provider + auth_type grain), so the Subscriptions page never blends an
   // api_key connection's failures into its numbers, and vice versa.
   const totalAttempts = createMemo(() =>
-    connectedSummaries().reduce((sum, s) => sum + s.attempts_30d, 0),
+    scopedSummaries().reduce((sum, s) => sum + s.attempts_30d, 0),
   );
   const totalAttemptsSucceeded = createMemo(() =>
-    connectedSummaries().reduce((sum, s) => sum + s.succeeded_30d, 0),
+    scopedSummaries().reduce((sum, s) => sum + s.succeeded_30d, 0),
   );
 
   const connectionDenominator = (summary: TenantProviderSummary) =>
@@ -506,6 +493,35 @@ const ProviderConnectionsPage: Component<ProviderConnectionsPageProps> = (props)
   ) =>
     usageForConnection(summary, connection)?.last_used_at ??
     (summary.connections.length === 1 ? summary.last_used_at : null);
+
+  const focusRows = (): ProviderFocusRow[] =>
+    connectedRows().map((row) => {
+      const u = usageForConnection(row.summary, row.connection);
+      return {
+        id: row.connection.id,
+        markId: localServerTileId(row.summary) ?? row.summary.provider,
+        name: row.name,
+        label: row.connection.label,
+        authType: row.summary.auth_type ?? copy().authType,
+        active: row.connection.is_active,
+        spark: u?.sparkline_7d ?? row.summary.sparkline_7d ?? [],
+        cost:
+          row.summary.auth_type === 'api_key'
+            ? perConnectionCost(row.summary, row.connection)
+            : null,
+        successRate: attemptSuccessRate({
+          attempts: u?.attempts_30d ?? row.summary.attempts_30d,
+          succeeded: u?.succeeded_30d ?? row.summary.succeeded_30d,
+        }),
+        lastUsed: connectionLastUsedAt(row.summary, row.connection),
+      };
+    });
+
+  // The connect modal opens on the selected pill's tab; "All" opens usage-based.
+  const addTab = () => {
+    const filter = typeFilter();
+    return filter === 'all' ? 'api_key' : filter;
+  };
 
   const showMetricCard = () =>
     !!copy().metricLabel && (connectedRows().length > 0 || totalApiCost() > 0);
@@ -574,491 +590,513 @@ const ProviderConnectionsPage: Component<ProviderConnectionsPageProps> = (props)
 
   return (
     <div class="container--lg">
-      <Title>{copy().title}</Title>
-      <div class="page-header" style="border-bottom: none; padding-bottom: 0;">
-        <div>
-          <h1 class="page-header__title">{copy().heading}</h1>
-          <p class="page-header__subtitle">{copy().subtitle}</p>
-        </div>
-        <Show when={copy().customAddLabel}>
-          <button
-            class="btn btn--outline btn--sm"
-            onClick={() => openCustomProvider()}
-            style="display: inline-flex; align-items: center; gap: 6px;"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="14"
-              height="14"
-              fill="currentColor"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
+      <Title>{focus() ? 'Providers | TierGates' : copy().title}</Title>
+      <Show when={focus()}>
+        <ProviderFocusList
+          rows={focusRows()}
+          totals={{
+            cost: totalApiCost(),
+            attempts: totalAttempts(),
+            successRate: attemptSuccessRate({
+              attempts: totalAttempts(),
+              succeeded: totalAttemptsSucceeded(),
+            }),
+          }}
+          filter={typeFilter()}
+          onFilter={setTypeFilter}
+          showLocal={!!selfHosted()}
+          loading={usageLoading()}
+          canAdd={!!firstAgentName()}
+          onAdd={() => openModal()}
+          onAddCustom={openCustomProvider}
+          onOpen={(id) => navigate(`/providers/connections/${id}`)}
+        />
+      </Show>
+      <Show when={!focus()}>
+        <div class="page-header" style="border-bottom: none; padding-bottom: 0;">
+          <div>
+            <h1 class="page-header__title">{copy().heading}</h1>
+            <p class="page-header__subtitle">{copy().subtitle}</p>
+          </div>
+          <Show when={copy().customAddLabel}>
+            <button
+              class="btn btn--outline btn--sm"
+              onClick={() => openCustomProvider()}
+              style="display: inline-flex; align-items: center; gap: 6px;"
             >
-              <path d="M7 11h10c.37 0 .72-.21.89-.54s.14-.73-.08-1.04l-5-7c-.38-.53-1.25-.53-1.63 0l-5 7A.997.997 0 0 0 6.99 11Zm5-6.28L15.06 9H8.95l3.06-4.28ZM17.5 13c-2.48 0-4.5 2.02-4.5 4.5s2.02 4.5 4.5 4.5 4.5-2.02 4.5-4.5-2.02-4.5-4.5-4.5m0 7a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5M3 22h7c.55 0 1-.45 1-1v-7c0-.55-.45-1-1-1H3c-.55 0-1 .45-1 1v7c0 .55.45 1 1 1m1-7h5v5H4z" />
-            </svg>
-            {copy().customAddLabel}
-          </button>
-        </Show>
-      </div>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="14"
+                height="14"
+                fill="currentColor"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path d="M7 11h10c.37 0 .72-.21.89-.54s.14-.73-.08-1.04l-5-7c-.38-.53-1.25-.53-1.63 0l-5 7A.997.997 0 0 0 6.99 11Zm5-6.28L15.06 9H8.95l3.06-4.28ZM17.5 13c-2.48 0-4.5 2.02-4.5 4.5s2.02 4.5 4.5 4.5 4.5-2.02 4.5-4.5-2.02-4.5-4.5-4.5m0 7a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5M3 22h7c.55 0 1-.45 1-1v-7c0-.55-.45-1-1-1H3c-.55 0-1 .45-1 1v7c0 .55.45 1 1 1m1-7h5v5H4z" />
+              </svg>
+              {copy().customAddLabel}
+            </button>
+          </Show>
+        </div>
 
-      <Show when={connectedRows().length > 0}>
-        <div
-          class="overview-stats"
-          classList={{ 'overview-stats--3': !showMetricCard() }}
-          style="margin-bottom: 24px;"
-        >
-          <Show when={showMetricCard()}>
+        <Show when={connectedRows().length > 0}>
+          <div
+            class="overview-stats"
+            classList={{ 'overview-stats--3': !showMetricCard() }}
+            style="margin-bottom: 24px;"
+          >
+            <Show when={showMetricCard()}>
+              <div class="overview-stat-card">
+                <span class="overview-stat-card__label">Total API cost (30d)</span>
+                <div class="overview-stat-card__value-row">
+                  <Show when={!usageLoading()} fallback={<UsageShimmer width={72} />}>
+                    <span class="overview-stat-card__value">
+                      {formatCost(totalApiCost()) ?? '$0.00'}
+                    </span>
+                  </Show>
+                </div>
+              </div>
+            </Show>
             <div class="overview-stat-card">
-              <span class="overview-stat-card__label">Total API cost (30d)</span>
+              <span class="overview-stat-card__label">
+                Total attempts (30d)
+                <InfoTooltip text={totalAttemptsTooltip(true)} />
+              </span>
               <div class="overview-stat-card__value-row">
-                <Show when={!usageLoading()} fallback={<UsageShimmer width={72} />}>
-                  <span class="overview-stat-card__value">
-                    {formatCost(totalApiCost()) ?? '$0.00'}
-                  </span>
-                </Show>
+                <span class="overview-stat-card__value">{formatNumber(totalAttempts())}</span>
               </div>
             </div>
-          </Show>
-          <div class="overview-stat-card">
-            <span class="overview-stat-card__label">
-              Total attempts (30d)
-              <InfoTooltip text={totalAttemptsTooltip(true)} />
-            </span>
-            <div class="overview-stat-card__value-row">
-              <span class="overview-stat-card__value">{formatNumber(totalAttempts())}</span>
-            </div>
-          </div>
-          <div class="overview-stat-card">
-            <span class="overview-stat-card__label">
-              Success rate (30d)
-              <InfoTooltip text={CONNECTION_SUCCESS_RATE_TOOLTIP_30D} />
-            </span>
-            <div class="overview-stat-card__value-row">
-              <span class="overview-stat-card__value">
-                {(() => {
-                  const rate = attemptSuccessRate({
-                    attempts: totalAttempts(),
-                    succeeded: totalAttemptsSucceeded(),
-                  });
-                  return rate == null ? '—' : `${(rate * 100).toFixed(1)}%`;
-                })()}
+            <div class="overview-stat-card">
+              <span class="overview-stat-card__label">
+                Success rate (30d)
+                <InfoTooltip text={CONNECTION_SUCCESS_RATE_TOOLTIP_30D} />
               </span>
+              <div class="overview-stat-card__value-row">
+                <span class="overview-stat-card__value">
+                  {(() => {
+                    const rate = attemptSuccessRate({
+                      attempts: totalAttempts(),
+                      succeeded: totalAttemptsSucceeded(),
+                    });
+                    return rate == null ? '—' : `${(rate * 100).toFixed(1)}%`;
+                  })()}
+                </span>
+              </div>
             </div>
           </div>
-        </div>
-      </Show>
+        </Show>
 
-      <Show when={connectedRows().length > 0}>
-        <h3 style="font-size: var(--font-size-base); font-weight: 600; color: hsl(var(--foreground)); margin-bottom: 12px;">
-          {copy().connectedHeading}
-        </h3>
-        <div
-          class="panel connections-panel"
-          classList={{ 'connections-panel--collapsed': connectionsCollapsed() }}
-          style="padding: 0; margin-bottom: 24px;"
-        >
-          <div class="connections-panel__viewport">
-            <div
-              class="connections-panel__body"
-              id="connected-connections"
-              ref={connectionsScroller}
-              onScroll={toggleScrollFade}
-            >
-              <table class="data-table" style="width: 100%;">
-                <thead>
-                  <tr>
-                    <th>Provider</th>
-                    <th>Connection</th>
-                    <th>Status</th>
-                    <th>Usage (30d)</th>
-                    <Show when={copy().rowMetricHeading}>
-                      <th>{copy().rowMetricHeading}</th>
-                    </Show>
-                    <th class="rel-col">
-                      Total attempts (30d)
-                      <InfoTooltip text={totalAttemptsTooltip(true)} />
-                    </th>
-                    <th class="rel-col">
-                      Success rate (30d)
-                      <InfoTooltip text={CONNECTION_SUCCESS_RATE_TOOLTIP_30D} />
-                    </th>
-                    <th>Last used</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  <For each={connectedRows()}>
-                    {(row) => (
-                      <tr
-                        style="cursor: pointer;"
-                        onClick={() => navigate(`/providers/connections/${row.connection.id}`)}
-                        onKeyDown={(event) => {
-                          if (event.target !== event.currentTarget) return;
-                          if (event.key === 'Enter' || event.key === ' ') {
-                            event.preventDefault();
-                            navigate(`/providers/connections/${row.connection.id}`);
-                          }
-                        }}
-                        tabindex="0"
-                      >
-                        <td>
-                          <span style="display: flex; align-items: center; gap: 10px;">
-                            <ProviderMark
-                              providerId={localServerTileId(row.summary) ?? row.summary.provider}
-                              name={row.name}
-                            />
-                            <span style="font-weight: 500;">{row.name}</span>
+        <Show when={connectedRows().length > 0}>
+          <h3 style="font-size: var(--font-size-base); font-weight: 600; color: hsl(var(--foreground)); margin-bottom: 12px;">
+            {copy().connectedHeading}
+          </h3>
+          <div
+            class="panel connections-panel"
+            classList={{ 'connections-panel--collapsed': connectionsCollapsed() }}
+            style="padding: 0; margin-bottom: 24px;"
+          >
+            <div class="connections-panel__viewport">
+              <div
+                class="connections-panel__body"
+                id="connected-connections"
+                ref={connectionsScroller}
+                onScroll={toggleScrollFade}
+              >
+                <table class="data-table" style="width: 100%;">
+                  <thead>
+                    <tr>
+                      <th>Provider</th>
+                      <th>Connection</th>
+                      <th>Status</th>
+                      <th>Usage (30d)</th>
+                      <Show when={copy().rowMetricHeading}>
+                        <th>{copy().rowMetricHeading}</th>
+                      </Show>
+                      <th class="rel-col">
+                        Total attempts (30d)
+                        <InfoTooltip text={totalAttemptsTooltip(true)} />
+                      </th>
+                      <th class="rel-col">
+                        Success rate (30d)
+                        <InfoTooltip text={CONNECTION_SUCCESS_RATE_TOOLTIP_30D} />
+                      </th>
+                      <th>Last used</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <For each={connectedRows()}>
+                      {(row) => (
+                        <tr
+                          style="cursor: pointer;"
+                          onClick={() => navigate(`/providers/connections/${row.connection.id}`)}
+                          onKeyDown={(event) => {
+                            if (event.target !== event.currentTarget) return;
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault();
+                              navigate(`/providers/connections/${row.connection.id}`);
+                            }
+                          }}
+                          tabindex="0"
+                        >
+                          <td>
+                            <span style="display: flex; align-items: center; gap: 10px;">
+                              <ProviderMark
+                                providerId={localServerTileId(row.summary) ?? row.summary.provider}
+                                name={row.name}
+                              />
+                              <span style="font-weight: 500;">{row.name}</span>
+                              <Show
+                                when={
+                                  !localServerTileId(row.summary) &&
+                                  row.summary.provider.startsWith('custom:')
+                                }
+                              >
+                                <span style="display: inline-flex; padding: 1px 6px; border-radius: var(--radius-sm); border: 1px solid hsl(var(--border)); font-size: var(--font-size-xs); color: hsl(var(--muted-foreground));">
+                                  Custom
+                                </span>
+                              </Show>
+                            </span>
+                          </td>
+                          <td
+                            style="color: hsl(var(--muted-foreground));"
+                            onClick={(e) => e.stopPropagation()}
+                          >
                             <Show
-                              when={
-                                !localServerTileId(row.summary) &&
-                                row.summary.provider.startsWith('custom:')
+                              when={renamingId() === row.connection.id}
+                              fallback={
+                                <span
+                                  style="display: inline-flex; align-items: center; gap: 6px; cursor: default;"
+                                  class="connection-label-cell"
+                                >
+                                  {row.connection.label}
+                                  <button
+                                    type="button"
+                                    class="connection-label-cell__edit"
+                                    onClick={(e) =>
+                                      startRename(row.connection.id, row.connection.label, e)
+                                    }
+                                    aria-label={`Rename ${row.connection.label}`}
+                                    style="background: none; border: none; cursor: pointer; padding: 2px; color: hsl(var(--muted-foreground)); opacity: 0; transition: opacity 0.15s; display: inline-flex; align-items: center; line-height: 1;"
+                                  >
+                                    <svg
+                                      width="14"
+                                      height="14"
+                                      viewBox="0 0 24 24"
+                                      fill="currentColor"
+                                    >
+                                      <path d="M5 21h14c1.1 0 2-.9 2-2v-7h-2v7H5V5h7V3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2" />
+                                      <path d="M7 13v3c0 .55.45 1 1 1h3c.27 0 .52-.11.71-.29l9-9a.996.996 0 0 0 0-1.41l-3-3a.996.996 0 0 0-1.41 0l-9.01 8.99A1 1 0 0 0 7 13m10-7.59L18.59 7 17.5 8.09 15.91 6.5zm-8 8 5.5-5.5 1.59 1.59-5.5 5.5H9z" />
+                                    </svg>
+                                  </button>
+                                </span>
                               }
                             >
-                              <span style="display: inline-flex; padding: 1px 6px; border-radius: var(--radius-sm); border: 1px solid hsl(var(--border)); font-size: var(--font-size-xs); color: hsl(var(--muted-foreground));">
-                                Custom
-                              </span>
-                            </Show>
-                          </span>
-                        </td>
-                        <td
-                          style="color: hsl(var(--muted-foreground));"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <Show
-                            when={renamingId() === row.connection.id}
-                            fallback={
-                              <span
-                                style="display: inline-flex; align-items: center; gap: 6px; cursor: default;"
-                                class="connection-label-cell"
-                              >
-                                {row.connection.label}
+                              <div style="display: flex; align-items: center; gap: 6px;">
+                                <input
+                                  type="text"
+                                  class={`provider-detail__input${renameError() ? ' provider-detail__input--error' : ''}`}
+                                  value={renameValue()}
+                                  onInput={(e) => {
+                                    setRenameValue(e.currentTarget.value);
+                                    setRenameError('');
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter')
+                                      submitRename(
+                                        row.summary.provider,
+                                        row.connection.label,
+                                        row.summary.auth_type ?? copy().authType,
+                                        e,
+                                      );
+                                    if (e.key === 'Escape') cancelRename(e);
+                                  }}
+                                  style="width: 120px;"
+                                  ref={(el) => requestAnimationFrame(() => el.focus())}
+                                />
                                 <button
-                                  type="button"
-                                  class="connection-label-cell__edit"
+                                  class="btn btn--primary btn--sm"
+                                  style="font-size: var(--font-size-xs); padding: 4px 10px;"
+                                  disabled={renameBusy()}
                                   onClick={(e) =>
-                                    startRename(row.connection.id, row.connection.label, e)
-                                  }
-                                  aria-label={`Rename ${row.connection.label}`}
-                                  style="background: none; border: none; cursor: pointer; padding: 2px; color: hsl(var(--muted-foreground)); opacity: 0; transition: opacity 0.15s; display: inline-flex; align-items: center; line-height: 1;"
-                                >
-                                  <svg
-                                    width="14"
-                                    height="14"
-                                    viewBox="0 0 24 24"
-                                    fill="currentColor"
-                                  >
-                                    <path d="M5 21h14c1.1 0 2-.9 2-2v-7h-2v7H5V5h7V3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2" />
-                                    <path d="M7 13v3c0 .55.45 1 1 1h3c.27 0 .52-.11.71-.29l9-9a.996.996 0 0 0 0-1.41l-3-3a.996.996 0 0 0-1.41 0l-9.01 8.99A1 1 0 0 0 7 13m10-7.59L18.59 7 17.5 8.09 15.91 6.5zm-8 8 5.5-5.5 1.59 1.59-5.5 5.5H9z" />
-                                  </svg>
-                                </button>
-                              </span>
-                            }
-                          >
-                            <div style="display: flex; align-items: center; gap: 6px;">
-                              <input
-                                type="text"
-                                class={`provider-detail__input${renameError() ? ' provider-detail__input--error' : ''}`}
-                                value={renameValue()}
-                                onInput={(e) => {
-                                  setRenameValue(e.currentTarget.value);
-                                  setRenameError('');
-                                }}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter')
                                     submitRename(
                                       row.summary.provider,
                                       row.connection.label,
                                       row.summary.auth_type ?? copy().authType,
                                       e,
-                                    );
-                                  if (e.key === 'Escape') cancelRename(e);
-                                }}
-                                style="width: 120px;"
-                                ref={(el) => requestAnimationFrame(() => el.focus())}
-                              />
-                              <button
-                                class="btn btn--primary btn--sm"
-                                style="font-size: var(--font-size-xs); padding: 4px 10px;"
-                                disabled={renameBusy()}
-                                onClick={(e) =>
-                                  submitRename(
-                                    row.summary.provider,
-                                    row.connection.label,
-                                    row.summary.auth_type ?? copy().authType,
-                                    e,
-                                  )
-                                }
-                              >
-                                Save
-                              </button>
-                              <button
-                                class="btn btn--outline btn--sm"
-                                style="font-size: var(--font-size-xs); padding: 4px 10px;"
-                                onClick={cancelRename}
-                              >
-                                Cancel
-                              </button>
-                            </div>
-                            <Show when={renameError()}>
-                              <div style="color: hsl(var(--destructive)); font-size: var(--font-size-xs); margin-top: 2px;">
-                                {renameError()}
+                                    )
+                                  }
+                                >
+                                  Save
+                                </button>
+                                <button
+                                  class="btn btn--outline btn--sm"
+                                  style="font-size: var(--font-size-xs); padding: 4px 10px;"
+                                  onClick={cancelRename}
+                                >
+                                  Cancel
+                                </button>
                               </div>
-                            </Show>
-                          </Show>
-                        </td>
-                        <td>
-                          <StatusBadge active={row.connection.is_active} />
-                        </td>
-                        <td>
-                          <Show when={!usageLoading()} fallback={<UsageShimmer width={96} />}>
-                            <div style="display: flex; align-items: center; gap: 8px;">
-                              {(() => {
-                                const u = usageForConnection(row.summary, row.connection);
-                                const spark = u?.sparkline_7d ?? row.summary.sparkline_7d;
-                                return (
-                                  <>
-                                    <Show when={spark?.length}>
-                                      <span style="flex-shrink: 0;">
-                                        <Sparkline data={spark} width={60} height={20} />
-                                      </span>
-                                    </Show>
-                                    <span>
-                                      {formatNumber(
-                                        perConnectionTokens(row.summary, row.connection),
-                                      )}{' '}
-                                      tokens
-                                    </span>
-                                  </>
-                                );
-                              })()}
-                            </div>
-                          </Show>
-                        </td>
-                        <Show when={copy().rowMetricHeading}>
-                          <td>
-                            <Show when={!usageLoading()} fallback={<UsageShimmer />}>
-                              {formatCost(perConnectionCost(row.summary, row.connection)) ??
-                                '$0.00'}
+                              <Show when={renameError()}>
+                                <div style="color: hsl(var(--destructive)); font-size: var(--font-size-xs); margin-top: 2px;">
+                                  {renameError()}
+                                </div>
+                              </Show>
                             </Show>
                           </td>
-                        </Show>
-                        {/* Attempt reliability at the row's own grain (provider +
+                          <td>
+                            <StatusBadge active={row.connection.is_active} />
+                          </td>
+                          <td>
+                            <Show when={!usageLoading()} fallback={<UsageShimmer width={96} />}>
+                              <div style="display: flex; align-items: center; gap: 8px;">
+                                {(() => {
+                                  const u = usageForConnection(row.summary, row.connection);
+                                  const spark = u?.sparkline_7d ?? row.summary.sparkline_7d;
+                                  return (
+                                    <>
+                                      <Show when={spark?.length}>
+                                        <span style="flex-shrink: 0;">
+                                          <Sparkline data={spark} width={60} height={20} />
+                                        </span>
+                                      </Show>
+                                      <span>
+                                        {formatNumber(
+                                          perConnectionTokens(row.summary, row.connection),
+                                        )}{' '}
+                                        tokens
+                                      </span>
+                                    </>
+                                  );
+                                })()}
+                              </div>
+                            </Show>
+                          </td>
+                          <Show when={copy().rowMetricHeading}>
+                            <td>
+                              <Show when={!usageLoading()} fallback={<UsageShimmer />}>
+                                {formatCost(perConnectionCost(row.summary, row.connection)) ??
+                                  '$0.00'}
+                              </Show>
+                            </td>
+                          </Show>
+                          {/* Attempt reliability at the row's own grain (provider +
                         auth_type): a subscription row never shows a rate
                         blended with the provider's api_key traffic. */}
-                        <td class="rel-col">
-                          <Show when={!usageLoading()} fallback={<UsageShimmer width={48} />}>
-                            {formatNumber(
-                              usageForConnection(row.summary, row.connection)?.attempts_30d ??
-                                row.summary.attempts_30d,
-                            )}
-                          </Show>
-                        </td>
-                        <td class="rel-col">
-                          <Show when={!usageLoading()} fallback={<UsageShimmer width={48} />}>
-                            {(() => {
-                              const u = usageForConnection(row.summary, row.connection);
-                              const rate = attemptSuccessRate({
-                                attempts: u?.attempts_30d ?? row.summary.attempts_30d,
-                                succeeded: u?.succeeded_30d ?? row.summary.succeeded_30d,
-                              });
-                              return rate == null ? '—' : `${(rate * 100).toFixed(1)}%`;
-                            })()}
-                          </Show>
-                        </td>
-                        <td style="color: hsl(var(--muted-foreground)); font-size: var(--font-size-xs);">
-                          <Show when={!usageLoading()} fallback={<UsageShimmer width={48} />}>
-                            {connectionLastUsedAt(row.summary, row.connection)
-                              ? formatTimeAgo(connectionLastUsedAt(row.summary, row.connection)!)
-                              : '-'}
-                          </Show>
+                          <td class="rel-col">
+                            <Show when={!usageLoading()} fallback={<UsageShimmer width={48} />}>
+                              {formatNumber(
+                                usageForConnection(row.summary, row.connection)?.attempts_30d ??
+                                  row.summary.attempts_30d,
+                              )}
+                            </Show>
+                          </td>
+                          <td class="rel-col">
+                            <Show when={!usageLoading()} fallback={<UsageShimmer width={48} />}>
+                              {(() => {
+                                const u = usageForConnection(row.summary, row.connection);
+                                const rate = attemptSuccessRate({
+                                  attempts: u?.attempts_30d ?? row.summary.attempts_30d,
+                                  succeeded: u?.succeeded_30d ?? row.summary.succeeded_30d,
+                                });
+                                return rate == null ? '—' : `${(rate * 100).toFixed(1)}%`;
+                              })()}
+                            </Show>
+                          </td>
+                          <td style="color: hsl(var(--muted-foreground)); font-size: var(--font-size-xs);">
+                            <Show when={!usageLoading()} fallback={<UsageShimmer width={48} />}>
+                              {connectionLastUsedAt(row.summary, row.connection)
+                                ? formatTimeAgo(connectionLastUsedAt(row.summary, row.connection)!)
+                                : '-'}
+                            </Show>
+                          </td>
+                          <td style="text-align: right;">
+                            <button
+                              class="btn btn--outline btn--sm"
+                              style="font-size: var(--font-size-xs); white-space: nowrap;"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                navigate(`/providers/connections/${row.connection.id}`);
+                              }}
+                            >
+                              View details
+                            </button>
+                          </td>
+                        </tr>
+                      )}
+                    </For>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <Show when={connectionsCollapsible()}>
+              <button
+                type="button"
+                class="connections-panel__toggle"
+                aria-expanded={connectionsExpanded()}
+                aria-controls="connected-connections"
+                onClick={toggleConnections}
+              >
+                <Show
+                  when={connectionsExpanded()}
+                  fallback={`Show all ${connectedRows().length} connections`}
+                >
+                  Show less
+                </Show>
+                <svg
+                  class="connections-panel__chevron"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+            </Show>
+          </div>
+        </Show>
+
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px;">
+          <h3 style="font-size: var(--font-size-base); font-weight: 600; color: hsl(var(--foreground)); margin: 0;">
+            {copy().supportedHeading}
+          </h3>
+          <div class="panel__tabs" role="tablist" style="height: 30px;">
+            <button
+              role="tab"
+              aria-selected={viewMode() === 'grid'}
+              class="panel__tab"
+              classList={{ 'panel__tab--active': viewMode() === 'grid' }}
+              onClick={() => setViewMode('grid')}
+              aria-label="Grid view"
+              style="padding: 0 8px;"
+            >
+              <GridIcon />
+            </button>
+            <button
+              role="tab"
+              aria-selected={viewMode() === 'list'}
+              class="panel__tab"
+              classList={{ 'panel__tab--active': viewMode() === 'list' }}
+              onClick={() => setViewMode('list')}
+              aria-label="List view"
+              style="padding: 0 8px;"
+            >
+              <ListIcon />
+            </button>
+          </div>
+        </div>
+
+        <Show when={viewMode() === 'list'}>
+          <div class="panel" style="padding: 0; overflow-x: auto;">
+            <table class="data-table" style="width: 100%;">
+              <thead>
+                <tr>
+                  <th>Provider</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                <For each={catalogProviders()}>
+                  {(provider) => {
+                    const activeCount = () => activeConnectionCount(provider.id);
+                    return (
+                      <tr>
+                        <td>
+                          <span style="display: flex; align-items: center; gap: 10px;">
+                            <ProviderMark providerId={provider.id} name={provider.name} />
+                            <span style="font-weight: 500;">{provider.name}</span>
+                          </span>
                         </td>
                         <td style="text-align: right;">
-                          <button
-                            class="btn btn--outline btn--sm"
-                            style="font-size: var(--font-size-xs); white-space: nowrap;"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              navigate(`/providers/connections/${row.connection.id}`);
-                            }}
-                          >
-                            View details
-                          </button>
+                          <span style="display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px;">
+                            <Show when={activeCount() > 0}>
+                              <span style="color: hsl(var(--success)); font-size: var(--font-size-xs); font-weight: 500; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;">
+                                <svg
+                                  width="8"
+                                  height="8"
+                                  fill="currentColor"
+                                  viewBox="0 0 24 24"
+                                  aria-hidden="true"
+                                >
+                                  <path d="M12 5a7 7 0 1 0 0 14 7 7 0 1 0 0-14" />
+                                </svg>
+                                {activeLabel(activeCount())}
+                              </span>
+                            </Show>
+                            <button
+                              class="btn btn--outline btn--sm"
+                              disabled={!firstAgentName()}
+                              style="white-space: nowrap;"
+                              onClick={() => openCatalogProvider(provider.id)}
+                            >
+                              {catalogActionLabel(provider)}
+                            </button>
+                          </span>
                         </td>
                       </tr>
-                    )}
-                  </For>
-                </tbody>
-              </table>
-            </div>
+                    );
+                  }}
+                </For>
+              </tbody>
+            </table>
           </div>
-          <Show when={connectionsCollapsible()}>
-            <button
-              type="button"
-              class="connections-panel__toggle"
-              aria-expanded={connectionsExpanded()}
-              aria-controls="connected-connections"
-              onClick={toggleConnections}
-            >
-              <Show
-                when={connectionsExpanded()}
-                fallback={`Show all ${connectedRows().length} connections`}
-              >
-                Show less
-              </Show>
-              <svg
-                class="connections-panel__chevron"
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <polyline points="6 9 12 15 18 9" />
-              </svg>
-            </button>
-          </Show>
-        </div>
-      </Show>
+        </Show>
 
-      <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px;">
-        <h3 style="font-size: var(--font-size-base); font-weight: 600; color: hsl(var(--foreground)); margin: 0;">
-          {copy().supportedHeading}
-        </h3>
-        <div class="panel__tabs" role="tablist" style="height: 30px;">
-          <button
-            role="tab"
-            aria-selected={viewMode() === 'grid'}
-            class="panel__tab"
-            classList={{ 'panel__tab--active': viewMode() === 'grid' }}
-            onClick={() => setViewMode('grid')}
-            aria-label="Grid view"
-            style="padding: 0 8px;"
-          >
-            <GridIcon />
-          </button>
-          <button
-            role="tab"
-            aria-selected={viewMode() === 'list'}
-            class="panel__tab"
-            classList={{ 'panel__tab--active': viewMode() === 'list' }}
-            onClick={() => setViewMode('list')}
-            aria-label="List view"
-            style="padding: 0 8px;"
-          >
-            <ListIcon />
-          </button>
-        </div>
-      </div>
-
-      <Show when={viewMode() === 'list'}>
-        <div class="panel" style="padding: 0; overflow-x: auto;">
-          <table class="data-table" style="width: 100%;">
-            <thead>
-              <tr>
-                <th>Provider</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              <For each={catalogProviders()}>
-                {(provider) => {
-                  const activeCount = () => activeConnectionCount(provider.id);
-                  return (
-                    <tr>
-                      <td>
-                        <span style="display: flex; align-items: center; gap: 10px;">
-                          <ProviderMark providerId={provider.id} name={provider.name} />
-                          <span style="font-weight: 500;">{provider.name}</span>
+        <Show when={viewMode() === 'grid'}>
+          <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px;">
+            <For each={catalogProviders()}>
+              {(provider) => {
+                const activeCount = () => activeConnectionCount(provider.id);
+                return (
+                  <div
+                    class="panel"
+                    style="padding: 16px; display: flex; flex-direction: column; gap: 12px; margin-bottom: 0;"
+                  >
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+                      <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                        <ProviderMark providerId={provider.id} name={provider.name} size={24} />
+                        <span style="font-weight: 600; font-size: var(--font-size-sm); color: hsl(var(--foreground)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                          {provider.name}
                         </span>
-                      </td>
-                      <td style="text-align: right;">
-                        <span style="display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px;">
-                          <Show when={activeCount() > 0}>
-                            <span style="color: hsl(var(--success)); font-size: var(--font-size-xs); font-weight: 500; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;">
-                              <svg
-                                width="8"
-                                height="8"
-                                fill="currentColor"
-                                viewBox="0 0 24 24"
-                                aria-hidden="true"
-                              >
-                                <path d="M12 5a7 7 0 1 0 0 14 7 7 0 1 0 0-14" />
-                              </svg>
-                              {activeLabel(activeCount())}
-                            </span>
-                          </Show>
-                          <button
-                            class="btn btn--outline btn--sm"
-                            disabled={!firstAgentName()}
-                            style="white-space: nowrap;"
-                            onClick={() => openCatalogProvider(provider.id)}
+                      </div>
+                    </div>
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+                      <Show when={activeCount() > 0} fallback={<span />}>
+                        <span style="color: hsl(var(--success)); font-size: var(--font-size-xs); font-weight: 500; display: inline-flex; align-items: center; gap: 4px;">
+                          <svg
+                            width="8"
+                            height="8"
+                            fill="currentColor"
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
                           >
-                            {catalogActionLabel(provider)}
-                          </button>
+                            <path d="M12 5a7 7 0 1 0 0 14 7 7 0 1 0 0-14" />
+                          </svg>
+                          {activeLabel(activeCount())}
                         </span>
-                      </td>
-                    </tr>
-                  );
-                }}
-              </For>
-            </tbody>
-          </table>
-        </div>
-      </Show>
-
-      <Show when={viewMode() === 'grid'}>
-        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px;">
-          <For each={catalogProviders()}>
-            {(provider) => {
-              const activeCount = () => activeConnectionCount(provider.id);
-              return (
-                <div
-                  class="panel"
-                  style="padding: 16px; display: flex; flex-direction: column; gap: 12px; margin-bottom: 0;"
-                >
-                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
-                    <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
-                      <ProviderMark providerId={provider.id} name={provider.name} size={24} />
-                      <span style="font-weight: 600; font-size: var(--font-size-sm); color: hsl(var(--foreground)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                        {provider.name}
-                      </span>
+                      </Show>
+                      <button
+                        class="btn btn--outline btn--sm"
+                        disabled={!firstAgentName()}
+                        style="font-size: var(--font-size-xs); white-space: nowrap;"
+                        onClick={() => openCatalogProvider(provider.id)}
+                      >
+                        {catalogActionLabel(provider)}
+                      </button>
                     </div>
                   </div>
-                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
-                    <Show when={activeCount() > 0} fallback={<span />}>
-                      <span style="color: hsl(var(--success)); font-size: var(--font-size-xs); font-weight: 500; display: inline-flex; align-items: center; gap: 4px;">
-                        <svg
-                          width="8"
-                          height="8"
-                          fill="currentColor"
-                          viewBox="0 0 24 24"
-                          aria-hidden="true"
-                        >
-                          <path d="M12 5a7 7 0 1 0 0 14 7 7 0 1 0 0-14" />
-                        </svg>
-                        {activeLabel(activeCount())}
-                      </span>
-                    </Show>
-                    <button
-                      class="btn btn--outline btn--sm"
-                      disabled={!firstAgentName()}
-                      style="font-size: var(--font-size-xs); white-space: nowrap;"
-                      onClick={() => openCatalogProvider(provider.id)}
-                    >
-                      {catalogActionLabel(provider)}
-                    </button>
-                  </div>
-                </div>
-              );
-            }}
-          </For>
-        </div>
+                );
+              }}
+            </For>
+          </div>
+        </Show>
       </Show>
-
       <Show when={showModal() && firstAgentName()}>
         <ProviderSelectModal
           agentName={firstAgentName()}
@@ -1066,7 +1104,7 @@ const ProviderConnectionsPage: Component<ProviderConnectionsPageProps> = (props)
           customProviders={customProviders() ?? []}
           customProviderPrefill={customProviderPrefill()}
           providerDeepLink={deepLink()}
-          initialTab={copy().authType}
+          initialTab={focus() ? addTab() : copy().authType}
           onUpdate={handleModalUpdate}
           onClose={handleModalClose}
         />

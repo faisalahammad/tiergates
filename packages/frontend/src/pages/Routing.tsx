@@ -17,6 +17,7 @@ import { agentDisplayName } from '../services/agent-display-name.js';
 import SetupModal from '../components/SetupModal.jsx';
 import { isRecentlyCreated, isSetupPending, clearSetupPending } from '../services/recent-agents.js';
 import { agentPlatform, agentCategory } from '../services/agent-platform-store.js';
+import { uiStyle } from '../services/ui-style.js';
 import RoutingDefaultTierSection from './RoutingDefaultTierSection.js';
 import RoutingSpecificitySection from './RoutingSpecificitySection.js';
 import RoutingHeaderTiersSection from './RoutingHeaderTiersSection.js';
@@ -332,6 +333,19 @@ const Routing: Component = () => {
 
   const hasAnySpecificityActive = () => specificityAssignments()?.some((a) => a.is_active) ?? false;
 
+  // Focus layout: complexity and task-specific routing are being retired, so
+  // only harnesses that use them see them. Sticky per harness so turning
+  // complexity off mid-session doesn't yank the control away.
+  const focus = () => uiStyle() === 'focus';
+  const [legacySeenFor, setLegacySeenFor] = createSignal<string | null>(null);
+  const legacyRouting = createMemo(() => {
+    const now =
+      complexityStatus()?.enabled === true ||
+      (specificityAssignments()?.some((a) => a.is_active || a.override_route) ?? false);
+    if (now) setLegacySeenFor(agentName());
+    return now || legacySeenFor() === agentName();
+  });
+
   const isSpecificityTier = (tierId: string) =>
     specificityAssignments()?.some((a) => a.category === tierId) ?? false;
 
@@ -460,6 +474,99 @@ const Routing: Component = () => {
     }
   };
 
+  const defaultSection = () => (
+    <RoutingDefaultTierSection
+      agentName={agentName}
+      tier={() => actions.getTier('default')}
+      models={() => models() ?? []}
+      customProviders={() => customProviders() ?? []}
+      activeProviders={activeProviders}
+      connectedProviders={enabledConnectedProviders}
+      tiersLoading={tiers.loading}
+      changingTier={actions.changingTier}
+      resettingTier={actions.resettingTier}
+      resettingAll={actions.resettingAll}
+      addingFallback={actions.addingFallback}
+      onDropdownOpen={(tierId) => setDropdownTier(tierId)}
+      onOverride={handleOverride}
+      onPinKey={actions.handlePinKey}
+      onReset={actions.handleReset}
+      onFallbackUpdate={actions.handleFallbackUpdate}
+      onAddFallback={(tierId) => setFallbackPickerTier(tierId)}
+      getFallbacksFor={actions.getFallbacksFor}
+      getTier={actions.getTier}
+      complexityEnabled={complexityEnabled}
+      togglingComplexity={togglingComplexity}
+      onToggleComplexity={handleToggleComplexity}
+      responseMode={defaultResponseMode}
+      changingResponseMode={changingDefaultResponseMode}
+      onResponseModeChange={handleDefaultResponseModeChange}
+      embedded
+      showComplexityToggle={focus() ? legacyRouting : undefined}
+      getModelParams={getModelParamsFor}
+      setModelParams={setModelParamsFor}
+    />
+  );
+  const specificitySection = () => (
+    <RoutingSpecificitySection
+      agentName={agentName}
+      assignments={specificityAssignments}
+      models={() => models() ?? []}
+      customProviders={() => customProviders() ?? []}
+      activeProviders={activeProviders}
+      connectedProviders={enabledConnectedProviders}
+      changingTier={changingSpecificity}
+      resettingTier={resettingSpecificity}
+      resettingAll={() => false}
+      addingFallback={() => null}
+      onDropdownOpen={(category) => setSpecificityDropdown(category)}
+      onOverride={handleSpecificityOverride}
+      onPinKey={handleSpecificityPinKey}
+      onReset={async (category) => {
+        setResettingSpecificity(category);
+        try {
+          await resetSpecificity(agentName(), category);
+          await refetchSpecificity();
+        } catch {
+          toast.error('Failed to reset');
+        } finally {
+          setResettingSpecificity(null);
+        }
+      }}
+      onFallbackUpdate={(category, _updatedFallbacks, updatedRoutes) => {
+        if (updatedRoutes === undefined) return;
+        mutateSpecificity((prev) =>
+          prev?.map((a) =>
+            a.category === category ? { ...a, fallback_routes: updatedRoutes } : a,
+          ),
+        );
+      }}
+      onAddFallback={(category) => setFallbackPickerTier(category)}
+      responseMode={specificityResponseMode}
+      changingResponseMode={changingSpecificityResponseMode}
+      onResponseModeChange={handleSpecificityResponseModeChange}
+      refetchAll={refetchAll}
+      refetchSpecificity={() => refetchSpecificity() as unknown as Promise<void>}
+      embedded
+      getModelParams={getModelParamsFor}
+      setModelParams={setModelParamsFor}
+    />
+  );
+  const customSection = () => (
+    <RoutingHeaderTiersSection
+      agentName={agentName}
+      models={() => models() ?? []}
+      customProviders={() => customProviders() ?? []}
+      connectedProviders={enabledConnectedProviders}
+      externalTiers={() => headerTiers()}
+      externalRefetch={() => void refetchHeaderTiers()}
+      externalMutate={mutateHeaderTiers}
+      embedded
+      getModelParams={getModelParamsFor}
+      setModelParams={setModelParamsFor}
+    />
+  );
+
   return (
     <div class="container--lg">
       <Title>{agentDisplayName() ?? agentName()} Routing - TierGates</Title>
@@ -525,111 +632,46 @@ const Routing: Component = () => {
             </div>
           </div>
 
-          <RoutingTabs
-            specificityEnabled={hasAnySpecificityActive}
-            customEnabled={hasCustomTiersEnabled}
-            pipelineHelp={() =>
-              buildPipelineHelp(
-                hasAnySpecificityActive(),
-                hasCustomTiersEnabled(),
-                complexityEnabled(),
-              )
+          <Show
+            when={focus()}
+            fallback={
+              <RoutingTabs
+                specificityEnabled={hasAnySpecificityActive}
+                customEnabled={hasCustomTiersEnabled}
+                pipelineHelp={() =>
+                  buildPipelineHelp(
+                    hasAnySpecificityActive(),
+                    hasCustomTiersEnabled(),
+                    complexityEnabled(),
+                  )
+                }
+              >
+                {{
+                  default: defaultSection(),
+                  specificity: specificitySection(),
+                  custom: customSection(),
+                }}
+              </RoutingTabs>
             }
           >
-            {{
-              default: (
-                <RoutingDefaultTierSection
-                  agentName={agentName}
-                  tier={() => actions.getTier('default')}
-                  models={() => models() ?? []}
-                  customProviders={() => customProviders() ?? []}
-                  activeProviders={activeProviders}
-                  connectedProviders={enabledConnectedProviders}
-                  tiersLoading={tiers.loading}
-                  changingTier={actions.changingTier}
-                  resettingTier={actions.resettingTier}
-                  resettingAll={actions.resettingAll}
-                  addingFallback={actions.addingFallback}
-                  onDropdownOpen={(tierId) => setDropdownTier(tierId)}
-                  onOverride={handleOverride}
-                  onPinKey={actions.handlePinKey}
-                  onReset={actions.handleReset}
-                  onFallbackUpdate={actions.handleFallbackUpdate}
-                  onAddFallback={(tierId) => setFallbackPickerTier(tierId)}
-                  getFallbacksFor={actions.getFallbacksFor}
-                  getTier={actions.getTier}
-                  complexityEnabled={complexityEnabled}
-                  togglingComplexity={togglingComplexity}
-                  onToggleComplexity={handleToggleComplexity}
-                  responseMode={defaultResponseMode}
-                  changingResponseMode={changingDefaultResponseMode}
-                  onResponseModeChange={handleDefaultResponseModeChange}
-                  embedded
-                  getModelParams={getModelParamsFor}
-                  setModelParams={setModelParamsFor}
-                />
-              ),
-              specificity: (
-                <RoutingSpecificitySection
-                  agentName={agentName}
-                  assignments={specificityAssignments}
-                  models={() => models() ?? []}
-                  customProviders={() => customProviders() ?? []}
-                  activeProviders={activeProviders}
-                  connectedProviders={enabledConnectedProviders}
-                  changingTier={changingSpecificity}
-                  resettingTier={resettingSpecificity}
-                  resettingAll={() => false}
-                  addingFallback={() => null}
-                  onDropdownOpen={(category) => setSpecificityDropdown(category)}
-                  onOverride={handleSpecificityOverride}
-                  onPinKey={handleSpecificityPinKey}
-                  onReset={async (category) => {
-                    setResettingSpecificity(category);
-                    try {
-                      await resetSpecificity(agentName(), category);
-                      await refetchSpecificity();
-                    } catch {
-                      toast.error('Failed to reset');
-                    } finally {
-                      setResettingSpecificity(null);
-                    }
-                  }}
-                  onFallbackUpdate={(category, _updatedFallbacks, updatedRoutes) => {
-                    if (updatedRoutes === undefined) return;
-                    mutateSpecificity((prev) =>
-                      prev?.map((a) =>
-                        a.category === category ? { ...a, fallback_routes: updatedRoutes } : a,
-                      ),
-                    );
-                  }}
-                  onAddFallback={(category) => setFallbackPickerTier(category)}
-                  responseMode={specificityResponseMode}
-                  changingResponseMode={changingSpecificityResponseMode}
-                  onResponseModeChange={handleSpecificityResponseModeChange}
-                  refetchAll={refetchAll}
-                  refetchSpecificity={() => refetchSpecificity() as unknown as Promise<void>}
-                  embedded
-                  getModelParams={getModelParamsFor}
-                  setModelParams={setModelParamsFor}
-                />
-              ),
-              custom: (
-                <RoutingHeaderTiersSection
-                  agentName={agentName}
-                  models={() => models() ?? []}
-                  customProviders={() => customProviders() ?? []}
-                  connectedProviders={enabledConnectedProviders}
-                  externalTiers={() => headerTiers()}
-                  externalRefetch={() => void refetchHeaderTiers()}
-                  externalMutate={mutateHeaderTiers}
-                  embedded
-                  getModelParams={getModelParamsFor}
-                  setModelParams={setModelParamsFor}
-                />
-              ),
-            }}
-          </RoutingTabs>
+            <section class="routing-focus__group">
+              <h2 class="routing-focus__title">Default</h2>
+              {defaultSection()}
+            </section>
+            <section class="routing-focus__group">
+              <h2 class="routing-focus__title">Custom rules</h2>
+              {customSection()}
+            </section>
+            <Show when={legacyRouting()}>
+              <details class="routing-focus__older">
+                <summary>
+                  Task-specific routing
+                  <span class="routing-focus__retiring">Being retired</span>
+                </summary>
+                {specificitySection()}
+              </details>
+            </Show>
+          </Show>
 
           <RoutingFooter
             hasOverrides={hasOverrides}
