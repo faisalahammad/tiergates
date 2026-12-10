@@ -307,10 +307,35 @@
         "agents.css"
       ]
     },
+    "account-focus": {
+      "classes": [
+        "account-focus",
+        "account-focus__avatar",
+        "account-focus__body",
+        "account-focus__columns",
+        "account-focus__nav",
+        "account-focus__stack",
+        "account-focus__subtitle",
+        "account-focus__toggle",
+        "account-focus__who"
+      ],
+      "files": [
+        "agents.css"
+      ]
+    },
     "account-modal": {
       "classes": [
         "account-modal",
         "account-modal__inner"
+      ],
+      "files": [
+        "agents.css"
+      ]
+    },
+    "account-password-dialog": {
+      "classes": [
+        "account-password-dialog",
+        "account-password-dialog__header"
       ],
       "files": [
         "agents.css"
@@ -737,6 +762,7 @@
         "btn--sm"
       ],
       "files": [
+        "analytics-overview.css",
         "controls.css",
         "data.css",
         "layout.css",
@@ -852,6 +878,14 @@
         "connection-detail__meta",
         "connection-detail__title",
         "connection-detail__title-row"
+      ],
+      "files": [
+        "connection-detail.css"
+      ]
+    },
+    "connection-focus-summary": {
+      "classes": [
+        "connection-focus-summary"
       ],
       "files": [
         "connection-detail.css"
@@ -1408,6 +1442,44 @@
         "syntax-highlight.css"
       ]
     },
+    "harness-list": {
+      "classes": [
+        "harness-list__category",
+        "harness-list__idle-toggle",
+        "harness-list__muted",
+        "harness-list__trend"
+      ],
+      "files": [
+        "agents.css"
+      ]
+    },
+    "harness-search": {
+      "classes": [
+        "harness-search"
+      ],
+      "files": [
+        "agents.css"
+      ]
+    },
+    "harness-subnav": {
+      "classes": [
+        "harness-subnav"
+      ],
+      "files": [
+        "agents.css"
+      ]
+    },
+    "harness-summary": {
+      "classes": [
+        "harness-summary",
+        "harness-summary__label",
+        "harness-summary__stat",
+        "harness-summary__value"
+      ],
+      "files": [
+        "agents.css"
+      ]
+    },
     "header": {
       "classes": [
         "header",
@@ -1434,6 +1506,7 @@
         "header__github-star-btn",
         "header__github-star-close",
         "header__github-star-count",
+        "header__github-star-glyph",
         "header__github-star-label",
         "header__left",
         "header__logo",
@@ -2358,6 +2431,62 @@
         "agents.css"
       ]
     },
+    "overview-chart-tabs": {
+      "classes": [
+        "overview-chart-tabs"
+      ],
+      "files": [
+        "analytics-overview.css"
+      ]
+    },
+    "overview-customize": {
+      "classes": [
+        "overview-customize",
+        "overview-customize__item",
+        "overview-customize__menu",
+        "overview-customize__reset"
+      ],
+      "files": [
+        "analytics-overview.css"
+      ]
+    },
+    "overview-kpi": {
+      "classes": [
+        "overview-kpi",
+        "overview-kpi__hint"
+      ],
+      "files": [
+        "analytics-overview.css"
+      ]
+    },
+    "overview-kpis": {
+      "classes": [
+        "overview-kpis"
+      ],
+      "files": [
+        "analytics-overview.css"
+      ]
+    },
+    "overview-mini": {
+      "classes": [
+        "overview-mini__empty",
+        "overview-mini__head",
+        "overview-mini__num",
+        "overview-mini__num--bad",
+        "overview-mini__row"
+      ],
+      "files": [
+        "analytics-overview.css"
+      ]
+    },
+    "overview-mini-grid": {
+      "classes": [
+        "overview-mini-grid"
+      ],
+      "files": [
+        "analytics-overview.css"
+      ]
+    },
     "overview-split": {
       "classes": [
         "overview-split"
@@ -2385,6 +2514,14 @@
         "overview-stats",
         "overview-stats--3",
         "overview-stats--5"
+      ],
+      "files": [
+        "analytics-overview.css"
+      ]
+    },
+    "overview-toolbar": {
+      "classes": [
+        "overview-toolbar"
       ],
       "files": [
         "analytics-overview.css"
@@ -2905,6 +3042,22 @@
         "request-drawer.css"
       ]
     },
+    "requests-filter-count": {
+      "classes": [
+        "requests-filter-count"
+      ],
+      "files": [
+        "analytics-overview.css"
+      ]
+    },
+    "requests-more-filters": {
+      "classes": [
+        "requests-more-filters"
+      ],
+      "files": [
+        "analytics-overview.css"
+      ]
+    },
     "response-mode-btn": {
       "classes": [
         "response-mode-btn",
@@ -3037,6 +3190,17 @@
         "routing-enable-card__desc",
         "routing-enable-card__icon",
         "routing-enable-card__title"
+      ],
+      "files": [
+        "routing.css"
+      ]
+    },
+    "routing-focus": {
+      "classes": [
+        "routing-focus__group",
+        "routing-focus__older",
+        "routing-focus__retiring",
+        "routing-focus__title"
       ],
       "files": [
         "routing.css"
@@ -3667,6 +3831,17 @@
         "skeleton.css"
       ]
     },
+    "star-nudge": {
+      "classes": [
+        "star-nudge",
+        "star-nudge__close",
+        "star-nudge__icon",
+        "star-nudge__text"
+      ],
+      "files": [
+        "analytics-overview.css"
+      ]
+    },
     "status-badge": {
       "classes": [
         "status-badge",
@@ -3739,6 +3914,7 @@
     "theme-picker": {
       "classes": [
         "theme-picker",
+        "theme-picker__badge",
         "theme-picker__option",
         "theme-picker__option--active"
       ],
@@ -4858,6 +5034,8 @@
     ],
     "analytics-overview.css": [
       "components/AutofixKpiCards.tsx",
+      "components/ChecklistMenu.tsx",
+      "components/OverviewSummary.tsx",
       "pages/GlobalOverview.tsx",
       "pages/providers/ConnectionDetail.tsx",
       "pages/providers/ProviderConnectionsPage.tsx"
@@ -4930,8 +5108,8 @@
   "stats": {
     "tokens": 79,
     "darkOverrides": 38,
-    "blocks": 301,
-    "classes": 1620,
+    "blocks": 319,
+    "classes": 1669,
     "canonicalRules": 47,
     "ghostRules": 47
   }

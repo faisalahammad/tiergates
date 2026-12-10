@@ -6,6 +6,7 @@ import { getAgents } from '../services/api/agents.js';
 import { agentPing } from '../services/sse.js';
 import { checkIsSelfHosted, checkMcpEnabled } from '../services/setup-status.js';
 import AddAgentModal from './AddAgentModal.jsx';
+import { uiStyle } from '../services/ui-style.js';
 
 const HARNESSES_OPEN_KEY = 'sidebar_harnesses_open';
 
@@ -206,32 +207,48 @@ const Sidebar: Component<SidebarProps> = (props) => {
         </div>
       </Show>
       <div class="sidebar__section-label">PROVIDERS</div>
-      <Show when={selfHosted()}>
+      <Show
+        when={uiStyle() === 'focus'}
+        fallback={
+          <>
+            <Show when={selfHosted()}>
+              <A
+                href="/providers/local"
+                class="sidebar__link"
+                classList={{ active: isGlobalActive('/providers/local') }}
+                aria-current={isGlobalActive('/providers/local') ? 'page' : undefined}
+              >
+                Local
+              </A>
+            </Show>
+            <A
+              href="/providers/usage-based"
+              class="sidebar__link"
+              classList={{ active: isGlobalActive('/providers/usage-based') }}
+              aria-current={isGlobalActive('/providers/usage-based') ? 'page' : undefined}
+            >
+              Usage-based
+            </A>
+            <A
+              href="/providers/subscriptions"
+              class="sidebar__link"
+              classList={{ active: isGlobalActive('/providers/subscriptions') }}
+              aria-current={isGlobalActive('/providers/subscriptions') ? 'page' : undefined}
+            >
+              Subscriptions
+            </A>
+          </>
+        }
+      >
         <A
-          href="/providers/local"
+          href="/providers"
           class="sidebar__link"
-          classList={{ active: isGlobalActive('/providers/local') }}
-          aria-current={isGlobalActive('/providers/local') ? 'page' : undefined}
+          classList={{ active: isGlobalActive('/providers') }}
+          aria-current={isGlobalActive('/providers') ? 'page' : undefined}
         >
-          Local
+          Providers
         </A>
       </Show>
-      <A
-        href="/providers/usage-based"
-        class="sidebar__link"
-        classList={{ active: isGlobalActive('/providers/usage-based') }}
-        aria-current={isGlobalActive('/providers/usage-based') ? 'page' : undefined}
-      >
-        Usage-based
-      </A>
-      <A
-        href="/providers/subscriptions"
-        class="sidebar__link"
-        classList={{ active: isGlobalActive('/providers/subscriptions') }}
-        aria-current={isGlobalActive('/providers/subscriptions') ? 'page' : undefined}
-      >
-        Subscriptions
-      </A>
 
       <div class="sidebar__section-label">INTEGRATIONS</div>
       <Show when={mcpEnabled()}>

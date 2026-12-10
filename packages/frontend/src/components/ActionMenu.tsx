@@ -8,7 +8,7 @@ import {
   type Component,
 } from 'solid-js';
 
-interface MenuItem {
+export interface ActionMenuItem {
   label: string;
   onClick: () => void;
   danger?: boolean;
@@ -17,7 +17,7 @@ interface MenuItem {
 }
 
 interface ActionMenuProps {
-  items: MenuItem[];
+  items: ActionMenuItem[];
   /** Accessible label for the trigger button. Defaults to "Actions". */
   ariaLabel?: string;
   /** Extra class applied to the root wrapper (e.g. for per-surface positioning). */

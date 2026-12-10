@@ -1,4 +1,4 @@
-import { Show, Suspense, lazy, type Component, type JSX } from 'solid-js';
+import { For, Show, Suspense, lazy, type Component, type JSX } from 'solid-js';
 import InfoTooltip from './InfoTooltip.jsx';
 import { formatNumber, formatCost } from '../services/formatters.js';
 import { RECOVERED_REQUESTS_TOOLTIP, type AutofixTimeseries } from '../services/api/analytics.js';
@@ -47,6 +47,8 @@ export interface UnifiedChartCardProps {
   colorMap?: Record<string, string>;
   /** Filter controls rendered in the subtitle bar */
   seriesFilters?: JSX.Element;
+  /** Pill tabs in the subtitle bar instead of the stat header (KPIs live elsewhere). */
+  compact?: boolean;
 }
 
 const trendBadge = (pct: number) => {
@@ -71,6 +73,12 @@ const EMPTY = (msg: string) => (
 const UnifiedChartCard: Component<UnifiedChartCardProps> = (props) => {
   const showCost = () => props.costValue != null;
 
+  const compactTabs = (): Array<{ id: ChartTab; label: string }> => [
+    { id: 'requests', label: props.requestsLabel ?? 'Requests' },
+    ...(showCost() ? [{ id: 'cost' as const, label: 'Cost' }] : []),
+    { id: 'tokens', label: 'Tokens' },
+  ];
+
   const tabTitle = (): string => {
     switch (props.activeTab) {
       case 'requests':
@@ -87,77 +95,99 @@ const UnifiedChartCard: Component<UnifiedChartCardProps> = (props) => {
   return (
     <div class="chart-card">
       {/* ── Stat header tabs ── */}
-      <div class="chart-card__header">
-        <button
-          type="button"
-          class="chart-card__stat chart-card__stat--clickable"
-          classList={{ 'chart-card__stat--active': props.activeTab === 'requests' }}
-          onClick={() => props.onTabChange('requests')}
-        >
-          <span class="chart-card__label">
-            {props.requestsLabel ?? 'Requests'}
-            <Show when={props.requestsInfoTooltip}>
-              <InfoTooltip text={props.requestsInfoTooltip!} />
-            </Show>
-          </span>
-          <div class="chart-card__value-row">
-            <span class="chart-card__value">{formatNumber(props.requestsValue)}</span>
-            {trendBadge(props.requestsTrendPct)}
-          </div>
-        </button>
-        <Show when={props.selfHealedTimeseries}>
+      <Show when={!props.compact}>
+        <div class="chart-card__header">
           <button
             type="button"
             class="chart-card__stat chart-card__stat--clickable"
-            classList={{ 'chart-card__stat--active': props.activeTab === 'selfheal' }}
-            onClick={() => props.onTabChange('selfheal')}
+            classList={{ 'chart-card__stat--active': props.activeTab === 'requests' }}
+            onClick={() => props.onTabChange('requests')}
           >
             <span class="chart-card__label">
-              Recovered requests
-              <InfoTooltip text={RECOVERED_REQUESTS_TOOLTIP} />
-            </span>
-            <div class="chart-card__value-row">
-              <span class="chart-card__value">{formatNumber(props.selfHealedValue ?? 0)}</span>
-              {trendBadge(props.selfHealedTrendPct ?? 0)}
-            </div>
-          </button>
-        </Show>
-        <Show when={showCost()}>
-          <button
-            type="button"
-            class="chart-card__stat chart-card__stat--clickable"
-            classList={{ 'chart-card__stat--active': props.activeTab === 'cost' }}
-            onClick={() => props.onTabChange('cost')}
-          >
-            <span class="chart-card__label">
-              Cost
-              <Show when={props.costInfoTooltip}>
-                <InfoTooltip text={props.costInfoTooltip!} />
+              {props.requestsLabel ?? 'Requests'}
+              <Show when={props.requestsInfoTooltip}>
+                <InfoTooltip text={props.requestsInfoTooltip!} />
               </Show>
             </span>
             <div class="chart-card__value-row">
-              <span class="chart-card__value">{formatCost(props.costValue!) ?? '$0.00'}</span>
-              {trendBadge(props.costTrendPct ?? 0)}
+              <span class="chart-card__value">{formatNumber(props.requestsValue)}</span>
+              {trendBadge(props.requestsTrendPct)}
             </div>
           </button>
-        </Show>
-        <button
-          type="button"
-          class="chart-card__stat chart-card__stat--clickable"
-          classList={{ 'chart-card__stat--active': props.activeTab === 'tokens' }}
-          onClick={() => props.onTabChange('tokens')}
-        >
-          <span class="chart-card__label">Token usage</span>
-          <div class="chart-card__value-row">
-            <span class="chart-card__value">{formatNumber(props.tokensValue)}</span>
-            {trendBadge(props.tokensTrendPct)}
-          </div>
-        </button>
-      </div>
+          <Show when={props.selfHealedTimeseries}>
+            <button
+              type="button"
+              class="chart-card__stat chart-card__stat--clickable"
+              classList={{ 'chart-card__stat--active': props.activeTab === 'selfheal' }}
+              onClick={() => props.onTabChange('selfheal')}
+            >
+              <span class="chart-card__label">
+                Recovered requests
+                <InfoTooltip text={RECOVERED_REQUESTS_TOOLTIP} />
+              </span>
+              <div class="chart-card__value-row">
+                <span class="chart-card__value">{formatNumber(props.selfHealedValue ?? 0)}</span>
+                {trendBadge(props.selfHealedTrendPct ?? 0)}
+              </div>
+            </button>
+          </Show>
+          <Show when={showCost()}>
+            <button
+              type="button"
+              class="chart-card__stat chart-card__stat--clickable"
+              classList={{ 'chart-card__stat--active': props.activeTab === 'cost' }}
+              onClick={() => props.onTabChange('cost')}
+            >
+              <span class="chart-card__label">
+                Cost
+                <Show when={props.costInfoTooltip}>
+                  <InfoTooltip text={props.costInfoTooltip!} />
+                </Show>
+              </span>
+              <div class="chart-card__value-row">
+                <span class="chart-card__value">{formatCost(props.costValue!) ?? '$0.00'}</span>
+                {trendBadge(props.costTrendPct ?? 0)}
+              </div>
+            </button>
+          </Show>
+          <button
+            type="button"
+            class="chart-card__stat chart-card__stat--clickable"
+            classList={{ 'chart-card__stat--active': props.activeTab === 'tokens' }}
+            onClick={() => props.onTabChange('tokens')}
+          >
+            <span class="chart-card__label">Token usage</span>
+            <div class="chart-card__value-row">
+              <span class="chart-card__value">{formatNumber(props.tokensValue)}</span>
+              {trendBadge(props.tokensTrendPct)}
+            </div>
+          </button>
+        </div>
+      </Show>
 
       {/* ── Subtitle bar: title + contextual filters ── */}
       <div class="chart-card__subtitle">
-        <span class="chart-card__subtitle-title">{tabTitle()}</span>
+        <Show
+          when={props.compact}
+          fallback={<span class="chart-card__subtitle-title">{tabTitle()}</span>}
+        >
+          <div class="overview-chart-tabs" role="tablist" aria-label="Chart metric">
+            <For each={compactTabs()}>
+              {(tab) => (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={props.activeTab === tab.id}
+                  class="chart-card__filter-btn"
+                  classList={{ 'chart-card__filter-btn--active': props.activeTab === tab.id }}
+                  onClick={() => props.onTabChange(tab.id)}
+                >
+                  {tab.label}
+                </button>
+              )}
+            </For>
+          </div>
+        </Show>
         {/* The grouping filters (by status/provider/harness) only apply to the
             other tabs — self-healed is already a fixed autofix/fallback split. */}
         <Show when={props.seriesFilters && props.activeTab !== 'selfheal'}>

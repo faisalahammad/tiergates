@@ -819,3 +819,8 @@
   background: hsl(var(--border));
   margin: 0 8px;
 }
+
+.header__github-star-glyph {
+  flex-shrink: 0;
+  color: hsl(var(--chart-5));
+}

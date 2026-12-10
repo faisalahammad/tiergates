@@ -1,6 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@solidjs/testing-library';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, cleanup } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
+import { setUiStyle } from '../../src/services/ui-style.js';
+import { REQUEST_COLUMNS_KEY } from '../../src/services/request-columns.js';
 
 let mockAgentName = 'test-agent';
 let mockSearchParams: Record<string, string | undefined> = {};
@@ -2094,6 +2096,89 @@ describe('MessageLog', () => {
         expect(drawer.getAttribute('data-message-id')).toBe('msg-deeplink-1');
       });
       mockSearchParams = {};
+    });
+  });
+
+  describe('Focus layout', () => {
+    beforeEach(() => {
+      setUiStyle('focus');
+      mockGetMessages.mockResolvedValue(messagesData);
+    });
+    afterEach(() => {
+      cleanup();
+      setUiStyle('classic');
+    });
+
+    const headers = (c: HTMLElement) =>
+      [...c.querySelectorAll('thead th')].map((th) => th.getAttribute('data-col'));
+
+    it('shows the short default column set', async () => {
+      const { container } = render(() => <MessageLog />);
+      await vi.waitFor(() => expect(container.textContent).toContain('2 total'));
+      expect(headers(container)).toEqual([
+        'status',
+        'date',
+        'model',
+        'totalTokens',
+        'cost',
+        'duration',
+      ]);
+    });
+
+    it('adds the harness column in global mode even when Model is hidden', async () => {
+      mockAgentName = undefined as unknown as string;
+      localStorage.setItem(REQUEST_COLUMNS_KEY, JSON.stringify(['status', 'cost', 'bogus']));
+      const { container } = render(() => <MessageLog />);
+      await vi.waitFor(() => expect(container.textContent).toContain('2 total'));
+      expect(headers(container).filter(Boolean)).toEqual(['agent', 'status', 'cost']);
+    });
+
+    it('filters by status from the pill switch', async () => {
+      render(() => <MessageLog />);
+      const group = await screen.findByRole('group', { name: 'Status filter' });
+      fireEvent.click(group.querySelector('button:nth-child(3)')!);
+      await vi.waitFor(() =>
+        expect(mockGetMessages).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' })),
+      );
+      expect(group.querySelector('[aria-pressed="true"]')?.textContent).toBe('Failed');
+    });
+
+    it('tucks the other filters behind the Filters button and counts active ones', async () => {
+      const { container } = render(() => <MessageLog />);
+      await vi.waitFor(() => expect(container.textContent).toContain('2 total'));
+      expect(screen.queryByDisplayValue('All origins')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+      const origin = screen.getByDisplayValue('All origins') as HTMLSelectElement;
+      fireEvent.change(origin, { target: { value: 'provider' } });
+      await vi.waitFor(() =>
+        expect(container.querySelector('.requests-filter-count')?.textContent).toBe('1'),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+      await vi.waitFor(() => expect(container.querySelector('.requests-filter-count')).toBeNull());
+    });
+
+    it('toggles, saves and resets columns', async () => {
+      const { container } = render(() => <MessageLog />);
+      await vi.waitFor(() => expect(container.textContent).toContain('2 total'));
+      fireEvent.click(screen.getByRole('button', { name: 'Columns' }));
+      const cache = screen.getByRole('checkbox', { name: 'Cache' });
+      fireEvent.click(cache);
+      await vi.waitFor(() => expect(headers(container)).toContain('cache'));
+      expect(JSON.parse(localStorage.getItem(REQUEST_COLUMNS_KEY)!)).toContain('cache');
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Status' }));
+      await vi.waitFor(() => expect(headers(container)).not.toContain('status'));
+      fireEvent.click(screen.getByRole('button', { name: 'Reset to default' }));
+      await vi.waitFor(() => expect(headers(container)).not.toContain('cache'));
+      expect(localStorage.getItem(REQUEST_COLUMNS_KEY)).toBeNull();
+    });
+
+    it('keeps the last visible column', async () => {
+      localStorage.setItem(REQUEST_COLUMNS_KEY, JSON.stringify(['cost']));
+      const { container } = render(() => <MessageLog />);
+      await vi.waitFor(() => expect(container.textContent).toContain('2 total'));
+      fireEvent.click(screen.getByRole('button', { name: 'Columns' }));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Cost' }));
+      expect(headers(container)).toContain('cost');
     });
   });
 });

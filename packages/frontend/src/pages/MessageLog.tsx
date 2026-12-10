@@ -24,6 +24,13 @@ import {
   withAgentColumn,
   type MessageRow,
 } from '../components/message-table-types.js';
+import ChecklistMenu from '../components/ChecklistMenu.jsx';
+import { uiStyle } from '../services/ui-style.js';
+import {
+  REQUEST_COLUMN_CHOICES,
+  loadRequestColumns,
+  saveRequestColumns,
+} from '../services/request-columns.js';
 import { AutofixIcon, FallbackIcon, KeyFailoverIcon } from '../components/message-table-cells.jsx';
 import { agentDisplayName } from '../services/agent-display-name.js';
 import { agentPlatform, agentCategory } from '../services/agent-platform-store.js';
@@ -140,8 +147,27 @@ const MessageLog: Component = () => {
   const navigate = useNavigate();
 
   preloadModelDisplayNames();
-  // Global Requests spans every harness, so show which harness each row belongs to.
-  const columns = () => (params.agentName ? REQUEST_COLUMNS : withAgentColumn(REQUEST_COLUMNS));
+  const focus = () => uiStyle() === 'focus';
+  const [visibleColumns, setVisibleColumns] = createSignal(loadRequestColumns());
+  const toggleColumn = (key: string, show: boolean) => {
+    const next = REQUEST_COLUMNS.filter((c) => (c === key ? show : visibleColumns().includes(c)));
+    // Keep at least one column so the table never renders empty.
+    if (next.length === 0) return;
+    setVisibleColumns(next);
+    saveRequestColumns(next);
+  };
+  const resetColumns = () => {
+    saveRequestColumns(null);
+    setVisibleColumns(loadRequestColumns());
+  };
+  const columns = () => {
+    const base = focus()
+      ? REQUEST_COLUMNS.filter((c) => visibleColumns().includes(c))
+      : REQUEST_COLUMNS;
+    // Global Requests spans every harness, so show which harness each row belongs to.
+    return params.agentName ? base : withAgentColumn(base);
+  };
+  const [moreFiltersOpen, setMoreFiltersOpen] = createSignal(false);
   // Seed from ?agent= (set by AgentMessagesRedirect) so "View more" on a
   // harness overview lands pre-filtered; only meaningful in global mode —
   // when the route itself carries an agent, that param scopes the query.
@@ -717,6 +743,76 @@ const MessageLog: Component = () => {
     closeDrawer();
   };
 
+  // Each filter control is built once so Classic and Focus place the same element.
+  const agentSelect = () => (
+    <Show when={!params.agentName}>
+      <Select value={agentFilter()} onChange={setAgentFilter} options={agentFilterOptions()} />
+    </Show>
+  );
+  const connectionSelect = () => (
+    <MultiSelect
+      values={connectionsFilter()}
+      onChange={setConnectionsFilter}
+      options={connectionOptions()}
+      placeholder="All connections"
+      label="Connection filter"
+    />
+  );
+  const recoverySelect = () => (
+    <Select
+      value={triggerFilter()}
+      onChange={setTriggerFilterValue}
+      options={triggerOptions}
+      label="Recovery filter"
+    />
+  );
+  const attemptSelect = () => (
+    <Select
+      value={attemptStatusFilter()}
+      onChange={setAttemptStatusFilter}
+      options={attemptStatusOptions}
+      label="Attempt status filter"
+    />
+  );
+  const modelSelect = () => (
+    <MultiSelect
+      values={modelsFilter()}
+      onChange={setModelsFilter}
+      options={modelOptions()}
+      placeholder="All models"
+      label="Model filter"
+    />
+  );
+  const originSelect = () => (
+    <Select
+      value={originFilter()}
+      onChange={setOriginFilter}
+      options={originOptions}
+      label="Origin filter"
+    />
+  );
+  const tierSelect = () => (
+    <Select value={tierFilter()} onChange={setTierFilter} options={tierOptions()} />
+  );
+  const rangeSelect = () => (
+    <Select
+      value={rangeFilter()}
+      onChange={setRangeFilter}
+      options={rangeOptions}
+      label="Period filter"
+    />
+  );
+  // Filters tucked behind the Focus "Filters" button that are set right now.
+  const moreFilterCount = () =>
+    [
+      connectionsFilter().length > 0,
+      modelsFilter().length > 0,
+      triggerFilter() !== '',
+      attemptStatusFilter() !== '',
+      originFilter() !== '',
+      tierFilter() !== '',
+    ].filter(Boolean).length;
+
   return (
     <div class="container--full" onClick={handlePageClick}>
       <Title>
@@ -741,58 +837,68 @@ const MessageLog: Component = () => {
         </div>
         <div class="header-controls">
           <Show when={!showEmptyState()}>
-            <Show when={!params.agentName}>
-              <Select
-                value={agentFilter()}
-                onChange={setAgentFilter}
-                options={agentFilterOptions()}
+            <Show
+              when={focus()}
+              fallback={
+                <>
+                  {agentSelect()}
+                  {connectionSelect()}
+                  {recoverySelect()}
+                  {attemptSelect()}
+                  {modelSelect()}
+                  <Select
+                    value={statusFilterValue()}
+                    onChange={setStatusFilter}
+                    options={statusOptions}
+                    label="Status filter"
+                  />
+                  {originSelect()}
+                  {tierSelect()}
+                  {rangeSelect()}
+                </>
+              }
+            >
+              {agentSelect()}
+              <div class="overview-chart-tabs" role="group" aria-label="Status filter">
+                <For each={statusOptions}>
+                  {(opt) => (
+                    <button
+                      type="button"
+                      aria-pressed={statusFilterValue() === opt.value}
+                      class="chart-card__filter-btn"
+                      classList={{
+                        'chart-card__filter-btn--active': statusFilterValue() === opt.value,
+                      }}
+                      onClick={() => setStatusFilter(opt.value)}
+                    >
+                      {opt.value ? opt.label : 'All'}
+                    </button>
+                  )}
+                </For>
+              </div>
+              {rangeSelect()}
+              <button
+                type="button"
+                class="btn btn--outline btn--sm"
+                aria-expanded={moreFiltersOpen()}
+                onClick={() => setMoreFiltersOpen(!moreFiltersOpen())}
+              >
+                Filters
+                <Show when={moreFilterCount() > 0}>
+                  <span class="requests-filter-count">{moreFilterCount()}</span>
+                </Show>
+              </button>
+              <ChecklistMenu
+                label="Columns"
+                menuLabel="Request columns"
+                items={REQUEST_COLUMN_CHOICES}
+                checked={(key) =>
+                  visibleColumns().includes(key as (typeof REQUEST_COLUMNS)[number])
+                }
+                onToggle={toggleColumn}
+                onReset={resetColumns}
               />
             </Show>
-            <MultiSelect
-              values={connectionsFilter()}
-              onChange={setConnectionsFilter}
-              options={connectionOptions()}
-              placeholder="All connections"
-              label="Connection filter"
-            />
-            <Select
-              value={triggerFilter()}
-              onChange={setTriggerFilterValue}
-              options={triggerOptions}
-              label="Recovery filter"
-            />
-            <Select
-              value={attemptStatusFilter()}
-              onChange={setAttemptStatusFilter}
-              options={attemptStatusOptions}
-              label="Attempt status filter"
-            />
-            <MultiSelect
-              values={modelsFilter()}
-              onChange={setModelsFilter}
-              options={modelOptions()}
-              placeholder="All models"
-              label="Model filter"
-            />
-            <Select
-              value={statusFilterValue()}
-              onChange={setStatusFilter}
-              options={statusOptions}
-              label="Status filter"
-            />
-            <Select
-              value={originFilter()}
-              onChange={setOriginFilter}
-              options={originOptions}
-              label="Origin filter"
-            />
-            <Select value={tierFilter()} onChange={setTierFilter} options={tierOptions()} />
-            <Select
-              value={rangeFilter()}
-              onChange={setRangeFilter}
-              options={rangeOptions}
-              label="Period filter"
-            />
           </Show>
           <Show when={showEmptyState() && !!params.agentName && !setupCompleted()}>
             <button class="btn btn--primary btn--sm" onClick={() => setSetupOpen(true)}>
@@ -801,6 +907,21 @@ const MessageLog: Component = () => {
           </Show>
         </div>
       </div>
+      <Show when={focus() && moreFiltersOpen() && !showEmptyState()}>
+        <div class="header-controls requests-more-filters">
+          {connectionSelect()}
+          {modelSelect()}
+          {recoverySelect()}
+          {attemptSelect()}
+          {originSelect()}
+          {tierSelect()}
+          <Show when={hasActiveFilters()}>
+            <button class="btn btn--ghost btn--sm" type="button" onClick={clearFilters}>
+              Clear filters
+            </button>
+          </Show>
+        </div>
+      </Show>
 
       <Show
         when={(data() !== undefined || !data.loading) && !messageQueryChanging()}

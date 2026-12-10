@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { setUiStyle } from '../../src/services/ui-style';
+import { OVERVIEW_SECTIONS } from '../../src/services/overview-prefs';
 import { cleanup, fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import { Show } from 'solid-js';
 import { FREE_PLAN_REQUESTS_PER_MONTH } from 'manifest-shared';
@@ -10,6 +12,8 @@ const routerState = vi.hoisted(() => ({
 
 const apiMocks = vi.hoisted(() => ({
   getAgents: vi.fn(),
+  getPerAgentReliability: vi.fn(),
+  getPerProviderReliability: vi.fn(),
   getCustomProviders: vi.fn(),
   getGlobalProviders: vi.fn(),
   getGlobalProviderUsage: vi.fn(),
@@ -120,9 +124,9 @@ vi.mock('../../src/services/api/analytics.js', () => ({
   getAutofixStats: () => Promise.resolve(null),
   getAutofixTimeseries: () =>
     Promise.resolve({ range: '7d', by: 'disposition', keys: [], buckets: [] }),
-  getPerProviderReliability: () => Promise.resolve([]),
+  getPerProviderReliability: (...args: unknown[]) => apiMocks.getPerProviderReliability(...args),
   getPerModelReliability: () => Promise.resolve([]),
-  getPerAgentReliability: () => Promise.resolve([]),
+  getPerAgentReliability: (...args: unknown[]) => apiMocks.getPerAgentReliability(...args),
   getErrorBreakdown: () => Promise.resolve({ by_class: {}, by_origin: {}, auto_fixed: 0 }),
 }));
 
@@ -724,6 +728,13 @@ beforeEach(() => {
   ensureStorageLike('localStorage').clear();
   ensureStorageLike('sessionStorage').clear();
   localStorage.setItem('manifest_global_group', 'provider');
+  apiMocks.getPerAgentReliability.mockResolvedValue([]);
+  apiMocks.getPerProviderReliability.mockResolvedValue([]);
+  // These suites cover the opt-in sections too, so turn every section on.
+  localStorage.setItem(
+    'tiergates_overview_sections',
+    JSON.stringify(Object.fromEntries(OVERVIEW_SECTIONS.map((s) => [s.key, true]))),
+  );
   routerState.navigate.mockReset();
   routerState.params = { connectionId: 'conn-openai' };
   mockIsSelfHosted = true;
@@ -782,6 +793,103 @@ afterEach(() => {
 });
 
 describe('GlobalOverview (analytics)', () => {
+  describe('simplified default layout', () => {
+    beforeEach(() => {
+      localStorage.removeItem('tiergates_overview_sections');
+      setUiStyle('focus');
+    });
+    afterEach(() => {
+      cleanup();
+      setUiStyle('classic');
+    });
+
+    it('keeps the original page in the Classic style', async () => {
+      setUiStyle('classic');
+      render(() => <GlobalOverview />);
+      await waitFor(() => expect(screen.getByText('Model usage')).toBeDefined());
+      expect(screen.queryByText('Customize')).toBeNull();
+      expect(screen.queryByText('Top harnesses')).toBeNull();
+    });
+
+    it('shows the KPI row and summary cards and hides the opt-in tables', async () => {
+      render(() => <GlobalOverview />);
+      await waitFor(() => expect(screen.getByText('Top harnesses')).toBeDefined());
+      expect(screen.getByText('Needs attention')).toBeDefined();
+      expect(screen.getByText('Success rate')).toBeDefined();
+      expect(screen.getByText('All connections are healthy')).toBeDefined();
+      expect(screen.getByText('No requests in this range')).toBeDefined();
+      expect(screen.queryByText('Model usage')).toBeNull();
+      expect(screen.queryByText('Provider connections')).toBeNull();
+      // 18 requests is under the star-card threshold.
+      expect(screen.queryByText('Star on GitHub')).toBeNull();
+    });
+
+    it('ranks the busiest harnesses and lists connections with failed attempts', async () => {
+      apiMocks.getPerAgentReliability.mockResolvedValue([
+        {
+          agent_name: 'worker-agent',
+          requests: 4,
+          failed: 0,
+          autofixed: 0,
+          fallback_saves: 0,
+          succeeded: 4,
+        },
+        {
+          agent_name: 'demo-agent',
+          requests: 9,
+          failed: 1,
+          autofixed: 0,
+          fallback_saves: 0,
+          succeeded: 8,
+        },
+        {
+          agent_name: 'idle-agent',
+          requests: 0,
+          failed: 0,
+          autofixed: 0,
+          fallback_saves: 0,
+          succeeded: 0,
+        },
+      ]);
+      apiMocks.getPerProviderReliability.mockResolvedValue([
+        {
+          provider: 'openai',
+          auth_type: 'api_key',
+          key_label: 'Default',
+          attempts: 10,
+          failed: 3,
+          succeeded: 7,
+        },
+      ]);
+      const { container } = render(() => <GlobalOverview />);
+      await waitFor(() => expect(screen.getByText('3 failed')).toBeDefined());
+      const rows = [...container.querySelectorAll('.overview-mini__row')].map((r) => r.textContent);
+      expect(rows[0]).toContain('9');
+      expect(rows[1]).toContain('4');
+      expect(rows.some((r) => r?.includes('idle-agent'))).toBe(false);
+      const failed = screen.getByText('3 failed').closest('a')!;
+      expect(failed.getAttribute('href')).toContain('connections=conn-openai');
+    });
+
+    it('turns an opt-in section on from the Customize menu', async () => {
+      render(() => <GlobalOverview />);
+      await waitFor(() => expect(screen.getByText('Customize')).toBeDefined());
+      fireEvent.click(screen.getByText('Customize'));
+      const toggle = screen.getByText('Model usage').closest('label')!.querySelector('input')!;
+      fireEvent.click(toggle);
+      await waitFor(() =>
+        expect(
+          [...document.querySelectorAll('.panel__title')].some(
+            (t) => t.textContent === 'Model usage',
+          ),
+        ).toBe(true),
+      );
+      expect(JSON.parse(localStorage.getItem('tiergates_overview_sections')!).modelUsage).toBe(
+        true,
+      );
+    });
+  });
+
   it('renders the dashboard with harness and provider data', async () => {
     const { container } = render(() => <GlobalOverview />);
 
@@ -1117,6 +1225,60 @@ describe('ConnectionDetail (analytics)', () => {
     render(() => <ConnectionDetail />);
     const link = await screen.findByRole('link', { name: new RegExp(label) });
     expect(link.getAttribute('href')).toBe(`/messages?connections=conn-openai&range=7d${extra}`);
+  });
+
+  describe('Focus layout', () => {
+    beforeEach(() => setUiStyle('focus'));
+    afterEach(() => setUiStyle('classic'));
+
+    it('shows one linked summary line instead of the attempt cards', async () => {
+      const { container } = render(() => <ConnectionDetail />);
+      const summary = await waitFor(() => {
+        const el = container.querySelector('.connection-focus-summary');
+        expect(el?.textContent).toContain('75.0% success');
+        return el!;
+      });
+      expect(container.querySelector('.overview-stat-card')).toBeNull();
+      expect(screen.getByText('← Providers').closest('a')?.getAttribute('href')).toBe('/providers');
+      const links = Array.from(summary.querySelectorAll('a'), (a) => [
+        a.textContent,
+        a.getAttribute('href'),
+      ]);
+      expect(links).toEqual([
+        ['12 attempts', '/messages?connections=conn-openai&range=7d'],
+        ['3 failed', '/messages?connections=conn-openai&range=7d&attempts=has_failed'],
+        ['10 fallback retries', '/messages?connections=conn-openai&range=7d&trigger=fallback'],
+        ['5 autofixed', '/messages?connections=conn-openai&range=7d&trigger=autofix'],
+      ]);
+    });
+
+    it('shows a dash for the success rate before the breakdown loads', async () => {
+      apiMocks.getConnectionAttemptBreakdown.mockReturnValue(new Promise(() => {}));
+      const { container } = render(() => <ConnectionDetail />);
+      await waitFor(() =>
+        expect(container.querySelector('.connection-focus-summary')?.textContent).toContain(
+          '— success',
+        ),
+      );
+    });
+
+    it('switches between the Requests, Models and Harnesses tabs', async () => {
+      render(() => <ConnectionDetail />);
+      await waitFor(() => expect(screen.getByText('Recent Requests')).toBeDefined());
+      const nav = screen.getByRole('navigation', { name: 'Connection details' });
+      const tab = (name: string) =>
+        Array.from(nav.querySelectorAll('button')).find((b) => b.textContent === name)!;
+      expect(tab('Requests').getAttribute('aria-pressed')).toBe('true');
+      expect(screen.queryByText('No model usage data yet.')).toBeNull();
+
+      fireEvent.click(tab('Models'));
+      expect(screen.queryByText('Recent Requests')).toBeNull();
+      expect(screen.getAllByText('gpt-5').length).toBeGreaterThan(0);
+
+      fireEvent.click(tab('Harnesses'));
+      expect(tab('Harnesses').getAttribute('aria-pressed')).toBe('true');
+      expect(screen.queryByText('Recent Requests')).toBeNull();
+    });
   });
 
   it('opens the inline manage modal from the connection detail', async () => {

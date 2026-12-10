@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { OVERVIEW_SECTIONS } from '../../src/services/overview-prefs';
 import { cleanup, fireEvent, render, waitFor } from '@solidjs/testing-library';
 
 /**
@@ -339,6 +340,11 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   localStorage.setItem('manifest_global_group', 'provider');
+  // These suites cover the opt-in sections too, so turn every section on.
+  localStorage.setItem(
+    'tiergates_overview_sections',
+    JSON.stringify(Object.fromEntries(OVERVIEW_SECTIONS.map((s) => [s.key, true]))),
+  );
   mockIsSelfHosted = false;
   filterSelectProps = null;
   providerChartProps = null;

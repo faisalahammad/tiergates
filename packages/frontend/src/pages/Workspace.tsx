@@ -11,6 +11,12 @@ import { formatCost, formatNumber, formatTime } from '../services/formatters.js'
 import Sparkline from '../components/Sparkline.jsx';
 import { agentPing, analyticsPing } from '../services/sse.js';
 import { platformIcon } from 'manifest-shared';
+import Select from '../components/Select.jsx';
+import HarnessFocusList, {
+  HARNESS_SORT_OPTIONS,
+  type HarnessSort,
+} from '../components/HarnessFocusList.jsx';
+import { uiStyle } from '../services/ui-style.js';
 
 interface Agent {
   agent_name: string;
@@ -81,6 +87,9 @@ const Workspace: Component = () => {
   );
   const [modalOpen, setModalOpen] = createSignal(false);
   const [view, setView] = createSignal<HarnessView>(readStoredView());
+  const focus = () => uiStyle() === 'focus';
+  const [query, setQuery] = createSignal('');
+  const [sort, setSort] = createSignal<HarnessSort>('active');
   const switchView = (next: HarnessView) => {
     setView(next);
     try {
@@ -158,46 +167,64 @@ const Workspace: Component = () => {
           <span class="breadcrumb">View and manage all your connected harnesses</span>
         </div>
         <div class="header-controls">
-          <div class="panel__tabs" role="group" aria-label="Harness list layout">
-            <button
-              type="button"
-              class="panel__tab"
-              classList={{ 'panel__tab--active': view() === 'grid' }}
-              aria-pressed={view() === 'grid'}
-              aria-label="Grid view"
-              title="Grid view"
-              onClick={() => switchView('grid')}
-            >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                aria-hidden="true"
+          <Show when={focus()}>
+            <input
+              type="search"
+              class="harness-search"
+              placeholder="Search harnesses"
+              aria-label="Search harnesses"
+              value={query()}
+              onInput={(e) => setQuery(e.currentTarget.value)}
+            />
+            <Select
+              label="Sort harnesses"
+              options={HARNESS_SORT_OPTIONS}
+              value={sort()}
+              onChange={(v) => setSort(v as HarnessSort)}
+            />
+          </Show>
+          <Show when={!focus()}>
+            <div class="panel__tabs" role="group" aria-label="Harness list layout">
+              <button
+                type="button"
+                class="panel__tab"
+                classList={{ 'panel__tab--active': view() === 'grid' }}
+                aria-pressed={view() === 'grid'}
+                aria-label="Grid view"
+                title="Grid view"
+                onClick={() => switchView('grid')}
               >
-                <path d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              class="panel__tab"
-              classList={{ 'panel__tab--active': view() === 'table' }}
-              aria-pressed={view() === 'table'}
-              aria-label="Table view"
-              title="Table view"
-              onClick={() => switchView('table')}
-            >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                aria-hidden="true"
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="panel__tab"
+                classList={{ 'panel__tab--active': view() === 'table' }}
+                aria-pressed={view() === 'table'}
+                aria-label="Table view"
+                title="Table view"
+                onClick={() => switchView('table')}
               >
-                <path d="M4 5h16v3H4zm0 5.5h16v3H4zM4 16h16v3H4z" />
-              </svg>
-            </button>
-          </div>
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d="M4 5h16v3H4zm0 5.5h16v3H4zM4 16h16v3H4z" />
+                </svg>
+              </button>
+            </div>
+          </Show>
           <button class="btn btn--primary btn--sm" onClick={() => setModalOpen(true)}>
             <svg
               width="14"
@@ -222,7 +249,7 @@ const Workspace: Component = () => {
         when={!data.loading}
         fallback={
           <Show
-            when={view() === 'grid'}
+            when={view() === 'grid' && !focus()}
             fallback={
               <div class="panel" style="padding: 0;">
                 <table class="data-table" style="width: 100%;">
@@ -309,110 +336,122 @@ const Workspace: Component = () => {
             }
           >
             <Show
-              when={view() === 'grid'}
+              when={!focus()}
               fallback={
-                <div class="panel" style="padding: 0; overflow-x: auto;">
-                  <table class="data-table" style="width: 100%;">
-                    <thead>
-                      <tr>
-                        <th>Harness</th>
-                        <th>Requests</th>
-                        <th>Tokens</th>
-                        <th>Cost</th>
-                        <th>Last active</th>
-                        <th aria-label="Actions" />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <For each={data()!.agents}>
-                        {(agent) => (
-                          <tr>
-                            <td>
-                              <A
-                                href={`/harnesses/${encodeURIComponent(agent.agent_name)}`}
-                                class="workspace-table__name"
-                              >
-                                <Show
-                                  when={platformIcon(agent.agent_platform, agent.agent_category)}
-                                >
-                                  <img
-                                    src={platformIcon(agent.agent_platform, agent.agent_category)}
-                                    alt=""
-                                    width="16"
-                                    height="16"
-                                    class="platform-icon workspace-table__icon"
-                                  />
-                                </Show>
-                                {agent.display_name ?? agent.agent_name}
-                              </A>
-                            </td>
-                            <td>{formatNumber(agent.message_count)}</td>
-                            <td>{formatNumber(agent.total_tokens)}</td>
-                            <td>{formatCost(agent.total_cost) ?? '—'}</td>
-                            <td>{agent.last_active ? formatTime(agent.last_active) : '—'}</td>
-                            <td class="workspace-table__actions">
-                              <ActionMenu
-                                ariaLabel={`Actions for ${agent.agent_name}`}
-                                items={harnessActionItems(agent.agent_name)}
-                              />
-                            </td>
-                          </tr>
-                        )}
-                      </For>
-                    </tbody>
-                  </table>
-                </div>
+                <HarnessFocusList
+                  agents={data()!.agents}
+                  query={query()}
+                  sort={sort()}
+                  actionItems={harnessActionItems}
+                />
               }
             >
-              <div class="agents-grid">
-                <For each={data()!.agents}>
-                  {(agent) => (
-                    <div class="agent-card-wrap">
-                      <A
-                        href={`/harnesses/${encodeURIComponent(agent.agent_name)}`}
-                        class="agent-card"
-                      >
-                        <div class="agent-card__top">
-                          <Show when={platformIcon(agent.agent_platform, agent.agent_category)}>
-                            <img
-                              src={platformIcon(agent.agent_platform, agent.agent_category)}
-                              alt=""
-                              width="18"
-                              height="18"
-                              class="platform-icon agent-card__platform-icon"
-                            />
-                          </Show>
-                          <span class="agent-card__name">
-                            {agent.display_name ?? agent.agent_name}
-                          </span>
-                        </div>
-                        <div class="agent-card__stats">
-                          <div class="agent-card__stat">
-                            <span class="agent-card__stat-label">Tokens</span>
-                            <span class="agent-card__stat-value">
-                              {formatNumber(agent.total_tokens)}
+              <Show
+                when={view() === 'grid'}
+                fallback={
+                  <div class="panel" style="padding: 0; overflow-x: auto;">
+                    <table class="data-table" style="width: 100%;">
+                      <thead>
+                        <tr>
+                          <th>Harness</th>
+                          <th>Requests</th>
+                          <th>Tokens</th>
+                          <th>Cost</th>
+                          <th>Last active</th>
+                          <th aria-label="Actions" />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <For each={data()!.agents}>
+                          {(agent) => (
+                            <tr>
+                              <td>
+                                <A
+                                  href={`/harnesses/${encodeURIComponent(agent.agent_name)}`}
+                                  class="workspace-table__name"
+                                >
+                                  <Show
+                                    when={platformIcon(agent.agent_platform, agent.agent_category)}
+                                  >
+                                    <img
+                                      src={platformIcon(agent.agent_platform, agent.agent_category)}
+                                      alt=""
+                                      width="16"
+                                      height="16"
+                                      class="platform-icon workspace-table__icon"
+                                    />
+                                  </Show>
+                                  {agent.display_name ?? agent.agent_name}
+                                </A>
+                              </td>
+                              <td>{formatNumber(agent.message_count)}</td>
+                              <td>{formatNumber(agent.total_tokens)}</td>
+                              <td>{formatCost(agent.total_cost) ?? '—'}</td>
+                              <td>{agent.last_active ? formatTime(agent.last_active) : '—'}</td>
+                              <td class="workspace-table__actions">
+                                <ActionMenu
+                                  ariaLabel={`Actions for ${agent.agent_name}`}
+                                  items={harnessActionItems(agent.agent_name)}
+                                />
+                              </td>
+                            </tr>
+                          )}
+                        </For>
+                      </tbody>
+                    </table>
+                  </div>
+                }
+              >
+                <div class="agents-grid">
+                  <For each={data()!.agents}>
+                    {(agent) => (
+                      <div class="agent-card-wrap">
+                        <A
+                          href={`/harnesses/${encodeURIComponent(agent.agent_name)}`}
+                          class="agent-card"
+                        >
+                          <div class="agent-card__top">
+                            <Show when={platformIcon(agent.agent_platform, agent.agent_category)}>
+                              <img
+                                src={platformIcon(agent.agent_platform, agent.agent_category)}
+                                alt=""
+                                width="18"
+                                height="18"
+                                class="platform-icon agent-card__platform-icon"
+                              />
+                            </Show>
+                            <span class="agent-card__name">
+                              {agent.display_name ?? agent.agent_name}
                             </span>
                           </div>
-                          <div class="agent-card__stat">
-                            <span class="agent-card__stat-label">Requests</span>
-                            <span class="agent-card__stat-value">
-                              {formatNumber(agent.message_count)}
-                            </span>
+                          <div class="agent-card__stats">
+                            <div class="agent-card__stat">
+                              <span class="agent-card__stat-label">Tokens</span>
+                              <span class="agent-card__stat-value">
+                                {formatNumber(agent.total_tokens)}
+                              </span>
+                            </div>
+                            <div class="agent-card__stat">
+                              <span class="agent-card__stat-label">Requests</span>
+                              <span class="agent-card__stat-value">
+                                {formatNumber(agent.message_count)}
+                              </span>
+                            </div>
                           </div>
-                        </div>
-                        <div class="agent-card__chart">
-                          <Sparkline data={agent.sparkline} width={280} height={50} />
-                        </div>
-                      </A>
-                      <ActionMenu
-                        class="agent-card__menu"
-                        ariaLabel={`Actions for ${agent.agent_name}`}
-                        items={harnessActionItems(agent.agent_name)}
-                      />
-                    </div>
-                  )}
-                </For>
-              </div>
+                          <div class="agent-card__chart">
+                            <Sparkline data={agent.sparkline} width={280} height={50} />
+                          </div>
+                        </A>
+                        <ActionMenu
+                          class="agent-card__menu"
+                          ariaLabel={`Actions for ${agent.agent_name}`}
+                          items={harnessActionItems(agent.agent_name)}
+                        />
+                      </div>
+                    )}
+                  </For>
+                </div>
+              </Show>
             </Show>
           </Show>
         </Show>
