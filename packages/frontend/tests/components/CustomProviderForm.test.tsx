@@ -211,6 +211,9 @@ describe('CustomProviderForm', () => {
     fireEvent.input(screen.getByPlaceholderText('$/M out'), {
       target: { value: '0.79' },
     });
+    fireEvent.input(screen.getByPlaceholderText('$/M cache'), {
+      target: { value: '0,1' },
+    });
 
     fireEvent.click(screen.getByText('Connect'));
 
@@ -226,6 +229,7 @@ describe('CustomProviderForm', () => {
             model_name: 'llama-3.1-70b',
             input_price_per_million_tokens: 0.59,
             output_price_per_million_tokens: 0.79,
+            cache_read_price_per_million_tokens: 0.1,
           },
         ],
       });

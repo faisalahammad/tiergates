@@ -449,6 +449,10 @@ export class ModelPricingCacheService implements OnApplicationBootstrap {
           provider: CUSTOM_PROVIDER_LABEL,
           input_price_per_token: inputPerToken,
           output_price_per_token: outputPerToken,
+          cache_read_price_per_token:
+            model.cache_read_price_per_million_tokens != null
+              ? model.cache_read_price_per_million_tokens / 1_000_000
+              : null,
           display_name: model.model_name,
           source: 'custom',
         });

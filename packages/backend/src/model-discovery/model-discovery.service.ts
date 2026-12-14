@@ -671,6 +671,9 @@ export class ModelDiscoveryService {
           ...(m.runtime_context_window != null && { contextWindowSource: 'runtime' }),
           inputPricePerToken: inputPerToken,
           outputPricePerToken: outputPerToken,
+          ...(m.cache_read_price_per_million_tokens != null && {
+            cacheReadPricePerToken: m.cache_read_price_per_million_tokens / 1_000_000,
+          }),
           capabilityReasoning: false,
           capabilityCode: false,
           qualityScore: 2,

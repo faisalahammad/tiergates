@@ -1003,6 +1003,18 @@ describe('ModelDiscoveryService', () => {
       expect(result[0].authType).toBe('local');
     });
 
+    it('carries a custom model cache read price as per-token', async () => {
+      customProviderRepo.find.mockResolvedValue([
+        makeCustomProvider({
+          models: [{ model_name: 'cached', cache_read_price_per_million_tokens: 0.5 }],
+        }),
+      ]);
+
+      const result = await service.getModelsForAgent('tenant-1');
+
+      expect(result[0].cacheReadPricePerToken).toBe(0.5 / 1_000_000);
+    });
+
     it('should merge cached models from providers and custom providers', async () => {
       const cachedModels = [makeModel({ id: 'gpt-4', provider: 'openai' })];
       const providers = [makeProvider({ cached_models: cachedModels })];

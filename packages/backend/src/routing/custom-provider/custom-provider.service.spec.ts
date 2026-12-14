@@ -590,6 +590,46 @@ describe('CustomProviderService', () => {
       });
     });
 
+    it('fills the cache read price only when the input price came from the catalogue or is non-zero', async () => {
+      const modelsDevSync = {
+        lookupCustomProviderModel: jest.fn().mockReturnValue({
+          inputPricePerToken: 0.15 / 1_000_000,
+          outputPricePerToken: 0.6 / 1_000_000,
+          cacheReadPricePerToken: 0.075 / 1_000_000,
+        }),
+      };
+      const { svc } = makeDeps({ findOneResults: [null], modelsDevSync });
+
+      const cp = await svc.create('tenant-1', {
+        ...dto,
+        models: [
+          { model_name: 'fetched' },
+          {
+            model_name: 'priced',
+            input_price_per_million_tokens: 9,
+            output_price_per_million_tokens: 10,
+          },
+          {
+            model_name: 'free',
+            input_price_per_million_tokens: 0,
+            output_price_per_million_tokens: 0,
+          },
+          {
+            model_name: 'typed',
+            input_price_per_million_tokens: 9,
+            cache_read_price_per_million_tokens: 1,
+          },
+        ],
+      });
+
+      expect(cp.models.map((m) => m.cache_read_price_per_million_tokens)).toEqual([
+        0.075,
+        0.075,
+        undefined,
+        1,
+      ]);
+    });
+
     it('preserves user-entered prices over models.dev matches', async () => {
       const modelsDevSync = {
         lookupCustomProviderModel: jest.fn().mockReturnValue({

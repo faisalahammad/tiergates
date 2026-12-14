@@ -69,6 +69,12 @@ export class CustomProviderModelDto {
 
   @IsOptional()
   @IsNumber()
+  @Min(0)
+  @Type(() => Number)
+  cache_read_price_per_million_tokens?: number;
+
+  @IsOptional()
+  @IsNumber()
   @Min(1)
   @Type(() => Number)
   context_window?: number;

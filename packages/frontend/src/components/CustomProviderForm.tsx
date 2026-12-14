@@ -39,6 +39,7 @@ interface ModelRow {
   model_name: string;
   input_price: string;
   output_price: string;
+  cache_read_price: string;
   price_estimated: boolean;
   runtime_context_window?: number;
 }
@@ -49,6 +50,7 @@ const emptyRow = (): ModelRow => ({
   model_name: '',
   input_price: '',
   output_price: '',
+  cache_read_price: '',
   price_estimated: false,
 });
 
@@ -59,6 +61,10 @@ const toModelRows = (models: CustomProviderModel[] | undefined): ModelRow[] =>
       m.input_price_per_million_tokens != null ? String(m.input_price_per_million_tokens) : '',
     output_price:
       m.output_price_per_million_tokens != null ? String(m.output_price_per_million_tokens) : '',
+    cache_read_price:
+      m.cache_read_price_per_million_tokens != null
+        ? String(m.cache_read_price_per_million_tokens)
+        : '',
     price_estimated: m.price_estimated === true,
     runtime_context_window: m.runtime_context_window,
   }));
@@ -72,6 +78,7 @@ const CustomProviderForm: Component<Props> = (props) => {
       model_name: m.model_name,
       input_price: m.input_price ?? '',
       output_price: m.output_price ?? '',
+      cache_read_price: '',
       price_estimated: false,
     }));
   };
@@ -230,12 +237,16 @@ const CustomProviderForm: Component<Props> = (props) => {
 
   const priceHint = (m: CustomProviderModel) =>
     m.input_price_per_million_tokens != null || m.output_price_per_million_tokens != null
-      ? `$${m.input_price_per_million_tokens ?? '?'} / $${m.output_price_per_million_tokens ?? '?'} per 1M`
+      ? `$${m.input_price_per_million_tokens ?? '?'} / $${m.output_price_per_million_tokens ?? '?'} per 1M${
+          m.cache_read_price_per_million_tokens != null
+            ? `, $${m.cache_read_price_per_million_tokens} cached`
+            : ''
+        }`
       : undefined;
 
   const updateRow = (
     index: number,
-    field: 'model_name' | 'input_price' | 'output_price',
+    field: 'model_name' | 'input_price' | 'output_price' | 'cache_read_price',
     value: string,
   ) => {
     setRows((prev) =>
@@ -280,6 +291,9 @@ const CustomProviderForm: Component<Props> = (props) => {
         : {}),
       ...(r.output_price !== ''
         ? { output_price_per_million_tokens: parsePrice(r.output_price) }
+        : {}),
+      ...(r.cache_read_price !== ''
+        ? { cache_read_price_per_million_tokens: parsePrice(r.cache_read_price) }
         : {}),
       ...(r.price_estimated && (r.input_price !== '' || r.output_price !== '')
         ? { price_estimated: true }
@@ -594,6 +608,9 @@ const CustomProviderForm: Component<Props> = (props) => {
               <span class="custom-provider-models__column custom-provider-models__column--price">
                 Output / 1M tokens
               </span>
+              <span class="custom-provider-models__column custom-provider-models__column--price">
+                Cache read / 1M
+              </span>
               <span class="custom-provider-models__column-spacer" />
             </div>
             <Index each={rows()}>
@@ -624,6 +641,15 @@ const CustomProviderForm: Component<Props> = (props) => {
                     aria-label={`Model ${i + 1} output price per million tokens`}
                     value={row().output_price}
                     onInput={(e) => updateRow(i, 'output_price', e.currentTarget.value)}
+                  />
+                  <input
+                    class="provider-detail__input custom-provider-model-row__price"
+                    type="text"
+                    inputmode="decimal"
+                    placeholder="$/M cache"
+                    aria-label={`Model ${i + 1} cache read price per million tokens`}
+                    value={row().cache_read_price}
+                    onInput={(e) => updateRow(i, 'cache_read_price', e.currentTarget.value)}
                   />
                   <button
                     type="button"
