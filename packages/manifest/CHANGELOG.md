@@ -1,5 +1,19 @@
 # tiergate
 
+## 1.4.0
+
+### Minor Changes
+
+- fbecb6e: Pick which fetched models to add to a provider. A searchable checklist with Select all and Deselect all now opens after Fetch models on custom providers, and from Manage models on other provider connections. Picked models are saved as an allowlist, so Refresh models never adds new models on its own.
+
+### Patch Changes
+
+- 69ae694: Show the left sidebar on the Account page.
+- 71f58c6: Custom provider models now have a cache read price, so cached tokens are no longer billed at the full input price.
+- ae501aa: Hide the Focus layout option on the Account page. Everyone uses the Classic layout for now.
+- 7f366f5: Keep the per-model usage totals when log retention deletes old requests.
+- 6f00906: Model names no longer repeat the vendor prefix ("MiniMax: "), and hovering a cut-off name shows it in full.
+
 ## 1.3.0
 
 ### Minor Changes
