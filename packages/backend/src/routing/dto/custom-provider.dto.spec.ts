@@ -108,6 +108,16 @@ describe('CreateCustomProviderDto', () => {
     expect(errors).toHaveLength(0);
   });
 
+  it('converts and validates the cache read price', async () => {
+    const dto = toDto({
+      name: 'Test',
+      base_url: 'https://api.example.com/v1',
+      models: [{ model_name: 'model-a', cache_read_price_per_million_tokens: '0.1' }],
+    });
+    expect(await validate(dto)).toHaveLength(0);
+    expect(dto.models[0].cache_read_price_per_million_tokens).toBe(0.1);
+  });
+
   it('rejects empty name', async () => {
     const dto = toDto({
       name: '',
