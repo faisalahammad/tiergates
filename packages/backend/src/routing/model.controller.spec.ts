@@ -566,6 +566,31 @@ describe('ModelController', () => {
       expect(result[0].display_name).toBeNull();
     });
 
+    it('should drop the vendor prefix from display_name', async () => {
+      mockDiscoveryService.getModelsForAgent.mockResolvedValue([
+        makeDiscovered({
+          id: 'minimax/minimax-m3',
+          provider: 'openrouter',
+          displayName: 'MiniMax: MiniMax M3',
+        }),
+      ]);
+
+      const result = await controller.getAvailableModels(mockCtx, mockAgentName);
+
+      expect(result[0].display_name).toBe('MiniMax M3');
+    });
+
+    it('should drop the vendor prefix from a models.dev name', async () => {
+      mockDiscoveryService.getModelsForAgent.mockResolvedValue([
+        makeDiscovered({ id: 'minimax/minimax-m3', provider: 'openrouter', displayName: '' }),
+      ]);
+      mockModelsDevSync.lookupModelCapabilities.mockReturnValue({ name: 'MiniMax: MiniMax M3' });
+
+      const result = await controller.getAvailableModels(mockCtx, mockAgentName);
+
+      expect(result[0].display_name).toBe('MiniMax M3');
+    });
+
     it('uses underlying models.dev names for cached Bedrock raw ids', async () => {
       mockDiscoveryService.getModelsForAgent.mockResolvedValue([
         makeDiscovered({

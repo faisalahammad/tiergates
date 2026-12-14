@@ -763,7 +763,7 @@ const ModelPickerModal: Component<Props> = (props) => {
                       class="routing-modal__model"
                       classList={{ 'routing-modal__model--disabled': disabled() }}
                       disabled={disabled()}
-                      title={disabledReason() ?? undefined}
+                      title={disabledReason() ?? model.label}
                       onClick={() =>
                         props.onSelect(props.tierId, model.value, item.provId, activeTab())
                       }

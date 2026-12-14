@@ -508,7 +508,9 @@ const FallbackList: Component<FallbackListProps> = (props) => {
                           );
                         })()}
                       </Show>
-                      <span class="fallback-list__model">{modelLabel(model())}</span>
+                      <span class="fallback-list__model" title={modelLabel(model())}>
+                        {modelLabel(model())}
+                      </span>
                       <ModelDeprecationTag
                         provider={route()?.provider ?? provId()}
                         model={model()}
