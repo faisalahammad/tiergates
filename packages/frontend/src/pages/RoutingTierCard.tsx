@@ -517,7 +517,9 @@ const RoutingTierCard: Component<RoutingTierCardProps> = (props) => {
                                 );
                               })()}
                             </Show>
-                            <span class="routing-card__main">{labelFor(modelName())}</span>
+                            <span class="routing-card__main" title={labelFor(modelName())}>
+                              {labelFor(modelName())}
+                            </span>
                             <ModelDeprecationTag provider={provId()} model={modelName()} />
                             <Show when={!isManual()}>
                               <span class="routing-card__auto-tag">auto</span>

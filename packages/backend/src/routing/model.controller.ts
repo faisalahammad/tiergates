@@ -33,16 +33,21 @@ function formatModelSlug(slug: string): string {
   return slug.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+// OpenRouter-style catalogs name models "Vendor: Model"; keep the model part.
+function stripVendorLabel(name: string | null | undefined): string | undefined {
+  return name?.trim().replace(/^[^:]+: /, '');
+}
+
 function displayNameForModel(
   provider: string,
   modelId: string,
   displayName: string | null | undefined,
   metadataName: string | null | undefined,
 ): string | null {
-  const trimmedDisplay = displayName?.trim();
+  const trimmedDisplay = stripVendorLabel(displayName);
   if (trimmedDisplay && trimmedDisplay !== modelId) return trimmedDisplay;
 
-  const trimmedMetadata = metadataName?.trim();
+  const trimmedMetadata = stripVendorLabel(metadataName);
   if (trimmedMetadata && trimmedMetadata !== modelId) return trimmedMetadata;
 
   const metadata = resolveProviderMetadataIdentity(provider, modelId);

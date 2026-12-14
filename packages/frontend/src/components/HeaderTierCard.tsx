@@ -431,7 +431,9 @@ const HeaderTierCard: Component<Props> = (props) => {
                       );
                     })()}
                   </Show>
-                  <span class="routing-card__main">{modelLabel() || modelName()}</span>
+                  <span class="routing-card__main" title={modelLabel() || modelName()}>
+                    {modelLabel() || modelName()}
+                  </span>
                   <ModelDeprecationTag provider={providerId()} model={modelName()} />
                 </div>
                 <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0;">
