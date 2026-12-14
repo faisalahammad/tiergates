@@ -323,15 +323,6 @@
         "agents.css"
       ]
     },
-    "account-modal": {
-      "classes": [
-        "account-modal",
-        "account-modal__inner"
-      ],
-      "files": [
-        "agents.css"
-      ]
-    },
     "account-password-dialog": {
       "classes": [
         "account-password-dialog",
@@ -5107,8 +5098,8 @@
   "stats": {
     "tokens": 79,
     "darkOverrides": 38,
-    "blocks": 319,
-    "classes": 1668,
+    "blocks": 318,
+    "classes": 1666,
     "canonicalRules": 47,
     "ghostRules": 47
   }

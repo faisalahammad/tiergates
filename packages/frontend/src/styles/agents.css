@@ -141,21 +141,6 @@
 }
 
 /* ── Account Modal ────────────────────────────────── */
-.account-modal {
-  position: fixed;
-  inset: 0;
-  top: var(--header-height);
-  z-index: 30;
-  background: hsl(var(--background));
-  overflow-y: auto;
-}
-
-.account-modal__inner {
-  max-width: 680px;
-  margin-inline: auto;
-  padding: var(--gap-xl) var(--gap-lg);
-}
-
 .account-back-btn {
   display: inline-flex;
   align-items: center;
@@ -298,10 +283,6 @@
   .settings-card__control,
   .settings-card--danger .settings-card__control {
     width: 100%;
-  }
-
-  .account-modal__inner {
-    padding-bottom: 64px;
   }
 }
 
