@@ -18,16 +18,25 @@ const SELECT_RETENTION_DAYS_SQL = `
 
 // Skips Requests still waiting for the agent_usage_daily rollup (same filter
 // the rollup selects on), so deleting old rows never drops them from usage
-// totals. No ORDER BY: old rows sit at the start of the heap, so the scan can
+// totals. Its Provider Attempts must be counted too: the per-model rollup is
+// built from them. No ORDER BY: old rows sit at the start of the heap, so the scan can
 // stop at the LIMIT instead of sorting the whole table.
 const SELECT_EXPIRED_REQUESTS_SQL = `
-  SELECT "id" FROM "requests"
+  SELECT "id" FROM "requests" r
   WHERE "timestamp" < CURRENT_TIMESTAMP - ($1 * INTERVAL '1 day')
     AND NOT (
       "agent_usage_rolled_up_at" IS NULL
       AND ("status" IS NULL OR "status" NOT IN ('pending', 'cancelled'))
       AND "tenant_id" IS NOT NULL
       AND "agent_id" IS NOT NULL
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM "agent_messages" pa
+      WHERE pa."request_id" = r."id"
+        AND pa."agent_usage_rolled_up_at" IS NULL
+        AND (pa."status" IS NULL OR pa."status" NOT IN ('pending', 'cancelled'))
+        AND pa."tenant_id" IS NOT NULL
+        AND pa."agent_id" IS NOT NULL
     )
   LIMIT $2
 `;
@@ -37,6 +46,12 @@ const SELECT_EXPIRED_UNLINKED_ATTEMPTS_SQL = `
   SELECT "id" FROM "agent_messages"
   WHERE "request_id" IS NULL
     AND "timestamp" < CURRENT_TIMESTAMP - ($1 * INTERVAL '1 day')
+    AND NOT (
+      "agent_usage_rolled_up_at" IS NULL
+      AND ("status" IS NULL OR "status" NOT IN ('pending', 'cancelled'))
+      AND "tenant_id" IS NOT NULL
+      AND "agent_id" IS NOT NULL
+    )
   LIMIT $2
 `;
 

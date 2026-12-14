@@ -393,4 +393,31 @@ describe('AgentUsageDailyService', () => {
     expect(manager.query.mock.calls[3][1][1]).toBe('UTC');
     expect(manager.query.mock.calls[3][1][0]).toBe(250);
   });
+
+  it('reads model usage from the daily table with the requested filters', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-09-21T12:00:00.000Z'));
+    const query = jest.fn().mockResolvedValue([{ model: 'm1' }]);
+    const service = new AgentUsageDailyService({ query } as never);
+
+    await expect(service.getModelRows('tenant-a', '7d')).resolves.toEqual([{ model: 'm1' }]);
+    const [sql, params] = query.mock.calls[0];
+    expect(sql).toContain('FROM "model_usage_daily" u');
+    expect(sql).not.toContain('"is_playground"');
+    expect(sql).not.toContain('u."direct" = false');
+    expect(params).toEqual(['tenant-a', '2026-09-15']);
+
+    await service.getModelRows('tenant-a', '30d', {
+      agentScope: selectedAgent('tenant-a', 'bot-1'),
+      excludePlayground: true,
+      excludeDirect: true,
+    });
+    const [filtered, filteredParams] = query.mock.calls[1];
+    expect(filtered).toContain('a."is_playground" = false');
+    expect(filtered).toContain('u."direct" = false');
+    expect(filtered).toContain('u."agent_id" = $3');
+    expect(filteredParams).toHaveLength(3);
+
+    await expect(service.getModelRows('tenant-a', '24h')).resolves.toEqual([]);
+    expect(query).toHaveBeenCalledTimes(2);
+  });
 });

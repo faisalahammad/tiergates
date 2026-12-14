@@ -289,6 +289,41 @@ export class AgentUsageDailyService implements OnModuleInit {
     });
   }
 
+  /** Model usage for a daily range, in the raw-row shape getCostByModel expects. */
+  async getModelRows(
+    tenantId: string,
+    range: string,
+    options: { agentScope?: AgentScope; excludePlayground?: boolean; excludeDirect?: boolean } = {},
+  ): Promise<Array<Record<string, unknown>>> {
+    const days = DAILY_RANGE_DAYS[range];
+    if (days === undefined) return [];
+    return (await this.dataSource.query(
+      `SELECT
+         u."model" AS "model",
+         u."model" AS "display_name",
+         SUM(u."input_tokens" + u."output_tokens")::text AS "tokens",
+         SUM(u."cost_usd")::text AS "estimated_cost",
+         NULLIF(u."auth_type", '') AS "auth_type",
+         NULLIF(u."provider", '') AS "provider",
+         cp."name" AS "custom_provider_name"
+       FROM "model_usage_daily" u
+       JOIN "agents" a ON a."id" = u."agent_id"
+       LEFT JOIN "custom_providers" cp ON u."provider" = 'custom:' || cp."id"
+       WHERE u."tenant_id" = $1
+         AND u."day" >= $2::date
+         ${options.excludePlayground ? 'AND a."is_playground" = false' : ''}
+         ${options.excludeDirect ? 'AND u."direct" = false' : ''}
+         ${options.agentScope ? 'AND u."agent_id" = $3' : ''}
+       GROUP BY u."model", u."auth_type", u."provider", cp."name"
+       ORDER BY SUM(u."input_tokens" + u."output_tokens") DESC`,
+      [
+        tenantId,
+        utcDateDaysAgo(days - 1),
+        ...(options.agentScope ? [options.agentScope.agentId] : []),
+      ],
+    )) as Array<Record<string, unknown>>;
+  }
+
   @Cron(CronExpression.EVERY_MINUTE)
   async runScheduled(): Promise<void> {
     if (process.env['AGENT_USAGE_DAILY_WORKER'] === 'false') {
@@ -363,7 +398,8 @@ export class AgentUsageDailyService implements OnModuleInit {
          ), selected_attempts AS MATERIALIZED (
            SELECT
              pa."id", pa."request_id", pa."tenant_id", pa."agent_id", pa."timestamp",
-             pa."status", pa."input_tokens", pa."output_tokens", pa."cost_usd"
+             pa."status", pa."input_tokens", pa."output_tokens", pa."cost_usd",
+             pa."model", pa."provider", pa."auth_type", pa."routing_reason"
            FROM "agent_messages" pa
            WHERE pa."agent_usage_rolled_up_at" IS NULL
              AND (pa."status" IS NULL OR pa."status" NOT IN ('pending', 'cancelled'))
@@ -448,6 +484,32 @@ export class AgentUsageDailyService implements OnModuleInit {
              "last_active_at" = GREATEST("agent_usage_daily"."last_active_at", EXCLUDED."last_active_at"),
              "updated_at" = NOW()
            RETURNING 1
+         ), model_upserted AS (
+           INSERT INTO "model_usage_daily" (
+             "tenant_id", "agent_id", "day", "model", "provider", "auth_type", "direct",
+             "input_tokens", "output_tokens", "cost_usd"
+           )
+           SELECT
+             pa."tenant_id",
+             pa."agent_id",
+             (((pa."timestamp" AT TIME ZONE $2) AT TIME ZONE 'UTC')::date),
+             pa."model",
+             COALESCE(pa."provider", ''),
+             COALESCE(pa."auth_type", ''),
+             COALESCE(pa."routing_reason" = 'direct', false),
+             COALESCE(SUM(pa."input_tokens"), 0),
+             COALESCE(SUM(pa."output_tokens"), 0),
+             COALESCE(SUM(CASE WHEN pa."cost_usd" >= 0 THEN pa."cost_usd" ELSE 0 END), 0)
+           FROM selected_attempts pa
+           WHERE pa."model" IS NOT NULL
+             AND pa."model" != ''
+             AND EXISTS (SELECT 1 FROM "agents" a WHERE a."id" = pa."agent_id")
+           GROUP BY 1, 2, 3, 4, 5, 6, 7
+           ON CONFLICT ("tenant_id", "day", "agent_id", "model", "provider", "auth_type", "direct")
+           DO UPDATE SET
+             "input_tokens" = "model_usage_daily"."input_tokens" + EXCLUDED."input_tokens",
+             "output_tokens" = "model_usage_daily"."output_tokens" + EXCLUDED."output_tokens",
+             "cost_usd" = "model_usage_daily"."cost_usd" + EXCLUDED."cost_usd"
          ), marked_requests AS (
            UPDATE "requests" r
            SET "agent_usage_rolled_up_at" = NOW()
