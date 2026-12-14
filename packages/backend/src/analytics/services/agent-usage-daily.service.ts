@@ -293,7 +293,7 @@ export class AgentUsageDailyService implements OnModuleInit {
   async getModelRows(
     tenantId: string,
     range: string,
-    options: { agentScope?: AgentScope; excludePlayground?: boolean; excludeDirect?: boolean } = {},
+    options: { agentScope?: AgentScope; excludeDirect?: boolean } = {},
   ): Promise<Array<Record<string, unknown>>> {
     const days = DAILY_RANGE_DAYS[range];
     if (days === undefined) return [];
@@ -311,7 +311,7 @@ export class AgentUsageDailyService implements OnModuleInit {
        LEFT JOIN "custom_providers" cp ON u."provider" = 'custom:' || cp."id"
        WHERE u."tenant_id" = $1
          AND u."day" >= $2::date
-         ${options.excludePlayground ? 'AND a."is_playground" = false' : ''}
+         AND a."is_playground" = false
          ${options.excludeDirect ? 'AND u."direct" = false' : ''}
          ${options.agentScope ? 'AND u."agent_id" = $3' : ''}
        GROUP BY u."model", u."auth_type", u."provider", cp."name"

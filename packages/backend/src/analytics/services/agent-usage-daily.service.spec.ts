@@ -402,17 +402,15 @@ describe('AgentUsageDailyService', () => {
     await expect(service.getModelRows('tenant-a', '7d')).resolves.toEqual([{ model: 'm1' }]);
     const [sql, params] = query.mock.calls[0];
     expect(sql).toContain('FROM "model_usage_daily" u');
-    expect(sql).not.toContain('"is_playground"');
+    expect(sql).toContain('a."is_playground" = false');
     expect(sql).not.toContain('u."direct" = false');
     expect(params).toEqual(['tenant-a', '2026-09-15']);
 
     await service.getModelRows('tenant-a', '30d', {
       agentScope: selectedAgent('tenant-a', 'bot-1'),
-      excludePlayground: true,
       excludeDirect: true,
     });
     const [filtered, filteredParams] = query.mock.calls[1];
-    expect(filtered).toContain('a."is_playground" = false');
     expect(filtered).toContain('u."direct" = false');
     expect(filtered).toContain('u."agent_id" = $3');
     expect(filteredParams).toHaveLength(3);

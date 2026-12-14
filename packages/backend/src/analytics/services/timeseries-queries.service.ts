@@ -285,11 +285,12 @@ export class TimeseriesQueriesService {
     excludePlayground = false,
     excludeDirect = false,
   ) {
+    // Same gate as the summary queries: the rollup counts calendar days, raw rows a
+    // rolling window. /costs keeps Playground traffic, so it must stay on raw rows.
     const rows =
-      tenantId && this.agentUsageDaily?.supportsRange(tenantId, range)
+      tenantId && excludePlayground && this.agentUsageDaily?.supportsRange(tenantId, range)
         ? await this.agentUsageDaily.getModelRows(tenantId, range, {
             agentScope,
-            excludePlayground,
             excludeDirect,
           })
         : await this.getRawCostByModel(

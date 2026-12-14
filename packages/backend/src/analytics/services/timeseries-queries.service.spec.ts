@@ -288,16 +288,32 @@ describe('TimeseriesQueriesService', () => {
         daily as never,
       );
 
-      const result = await rollupAware.getCostByModel('30d', 'tenant-1');
+      const result = await rollupAware.getCostByModel('30d', 'tenant-1', undefined, true);
 
       expect(result).toEqual([
         expect.objectContaining({ model: 'gpt-4o', tokens: 300, share_pct: 100 }),
       ]);
       expect(daily.getModelRows).toHaveBeenCalledWith('tenant-1', '30d', {
         agentScope: undefined,
-        excludePlayground: false,
         excludeDirect: false,
       });
+    });
+
+    it('stays on raw rows when Playground traffic is included, like /costs', async () => {
+      mockGetRawMany.mockResolvedValue([]);
+      const daily = { supportsRange: jest.fn().mockReturnValue(true), getModelRows: jest.fn() };
+      const rollupAware = new TimeseriesQueriesService(
+        (service as unknown as { turnRepo: never }).turnRepo,
+        {} as never,
+        undefined,
+        undefined,
+        undefined,
+        daily as never,
+      );
+
+      await rollupAware.getCostByModel('7d', 'tenant-1');
+
+      expect(daily.getModelRows).not.toHaveBeenCalled();
     });
   });
 
