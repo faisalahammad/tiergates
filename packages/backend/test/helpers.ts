@@ -22,6 +22,7 @@ import { ManifestRequest } from '../src/entities/request.entity';
 import { ApiKey } from '../src/entities/api-key.entity';
 import { Tenant } from '../src/entities/tenant.entity';
 import { Agent } from '../src/entities/agent.entity';
+import { ModelUsageDaily } from '../src/entities/model-usage-daily.entity';
 import { AgentApiKey } from '../src/entities/agent-api-key.entity';
 import { NotificationRule } from '../src/entities/notification-rule.entity';
 import { NotificationLog } from '../src/entities/notification-log.entity';
@@ -81,6 +82,7 @@ const entities = [
   Tenant,
   Agent,
   AgentApiKey,
+  ModelUsageDaily,
   NotificationRule,
   NotificationLog,
   TenantProvider,

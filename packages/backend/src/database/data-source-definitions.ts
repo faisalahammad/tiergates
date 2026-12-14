@@ -30,6 +30,7 @@ import { TenantRequestUsage } from '../entities/tenant-request-usage.entity';
 import { CliAuthCode } from '../entities/cli-auth-code.entity';
 import { CacheInvalidation } from '../entities/cache-invalidation.entity';
 import { AgentUsageDaily } from '../entities/agent-usage-daily.entity';
+import { ModelUsageDaily } from '../entities/model-usage-daily.entity';
 import { RenameWaitlistClaimsTable1800000000000 } from './migrations/1800000000000-RenameWaitlistClaimsTable';
 import { ReclassifyPlanRequestLimitMessages1800100000000 } from './migrations/1800100000000-ReclassifyPlanRequestLimitMessages';
 import { AddMessageErrorCode1800200000000 } from './migrations/1800200000000-AddMessageErrorCode';
@@ -63,6 +64,7 @@ import { AddInstanceAdminSettings1803400000000 } from './migrations/180340000000
 import { AddInstanceTimeFormat1803500000000 } from './migrations/1803500000000-AddInstanceTimeFormat';
 import { AddInstanceProxyLimits1803600000000 } from './migrations/1803600000000-AddInstanceProxyLimits';
 import { AddProviderModelAllowlist1803700000000 } from './migrations/1803700000000-AddProviderModelAllowlist';
+import { AddModelUsageDaily1803800000000 } from './migrations/1803800000000-AddModelUsageDaily';
 import { AddKeyFailoverIndex1803300000000 } from './migrations/1803300000000-AddKeyFailoverIndex';
 import { InitialSchema1771464895790 } from './migrations/1771464895790-InitialSchema';
 import { HashApiKeys1771500000000 } from './migrations/1771500000000-HashApiKeys';
@@ -210,6 +212,7 @@ export const entities = [
   TenantRequestUsage,
   CliAuthCode,
   AgentUsageDaily,
+  ModelUsageDaily,
   CacheInvalidation,
 ];
 
@@ -366,4 +369,5 @@ export const migrations = [
   AddInstanceTimeFormat1803500000000,
   AddInstanceProxyLimits1803600000000,
   AddProviderModelAllowlist1803700000000,
+  AddModelUsageDaily1803800000000,
 ];

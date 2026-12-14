@@ -285,6 +285,45 @@ export class TimeseriesQueriesService {
     excludePlayground = false,
     excludeDirect = false,
   ) {
+    const rows =
+      tenantId && this.agentUsageDaily?.supportsRange(tenantId, range)
+        ? await this.agentUsageDaily.getModelRows(tenantId, range, {
+            agentScope,
+            excludePlayground,
+            excludeDirect,
+          })
+        : await this.getRawCostByModel(
+            range,
+            tenantId,
+            agentScope,
+            excludePlayground,
+            excludeDirect,
+          );
+
+    const totalTokens = rows.reduce(
+      (sum: number, r: Record<string, unknown>) => sum + Number(r['tokens'] ?? 0),
+      0,
+    );
+    return rows.map((r: Record<string, unknown>) => ({
+      model: String(r['model']),
+      display_name: r['display_name'] ? String(r['display_name']) : String(r['model']),
+      tokens: Number(r['tokens'] ?? 0),
+      share_pct:
+        totalTokens === 0 ? 0 : Math.round((Number(r['tokens'] ?? 0) / totalTokens) * 1000) / 10,
+      estimated_cost: Number(r['estimated_cost'] ?? 0),
+      auth_type: r['auth_type'] ? String(r['auth_type']) : null,
+      provider: r['provider'] ? String(r['provider']) : null,
+      custom_provider_name: r['custom_provider_name'] ? String(r['custom_provider_name']) : null,
+    }));
+  }
+
+  private getRawCostByModel(
+    range: string,
+    tenantId: string | null,
+    agentScope: AgentScope | undefined,
+    excludePlayground: boolean,
+    excludeDirect: boolean,
+  ): Promise<Array<Record<string, unknown>>> {
     const interval = rangeToInterval(range);
     const cutoff = computeCutoff(interval);
 
@@ -304,29 +343,13 @@ export class TimeseriesQueriesService {
     addTenantFilter(qb, tenantId, agentScope);
     if (excludePlayground) excludePlaygroundAgents(qb);
     if (excludeDirect) excludeDirectAttempts(qb);
-    const rows = await qb
+    return qb
       .groupBy('at.model')
       .addGroupBy('at.auth_type')
       .addGroupBy('at.provider')
       .addGroupBy('cp.name')
       .orderBy('tokens', 'DESC')
       .getRawMany();
-
-    const totalTokens = rows.reduce(
-      (sum: number, r: Record<string, unknown>) => sum + Number(r['tokens'] ?? 0),
-      0,
-    );
-    return rows.map((r: Record<string, unknown>) => ({
-      model: String(r['model']),
-      display_name: r['display_name'] ? String(r['display_name']) : String(r['model']),
-      tokens: Number(r['tokens'] ?? 0),
-      share_pct:
-        totalTokens === 0 ? 0 : Math.round((Number(r['tokens'] ?? 0) / totalTokens) * 1000) / 10,
-      estimated_cost: Number(r['estimated_cost'] ?? 0),
-      auth_type: r['auth_type'] ? String(r['auth_type']) : null,
-      provider: r['provider'] ? String(r['provider']) : null,
-      custom_provider_name: r['custom_provider_name'] ? String(r['custom_provider_name']) : null,
-    }));
   }
 
   async getAgentList(tenantId: string | null, includePlayground = false) {

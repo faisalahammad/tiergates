@@ -271,6 +271,34 @@ describe('TimeseriesQueriesService', () => {
       const clauses = mockTurnQb.andWhere.mock.calls.map((c) => c[0] as string);
       expect(clauses).not.toContain(EXCLUDE_PLAYGROUND_AGENTS_PREDICATE);
     });
+
+    it('uses the daily model rollup when it covers the range', async () => {
+      const daily = {
+        supportsRange: jest.fn().mockReturnValue(true),
+        getModelRows: jest
+          .fn()
+          .mockResolvedValue([{ model: 'gpt-4o', tokens: '300', estimated_cost: '5' }]),
+      };
+      const rollupAware = new TimeseriesQueriesService(
+        { createQueryBuilder: jest.fn() } as never,
+        {} as never,
+        undefined,
+        undefined,
+        undefined,
+        daily as never,
+      );
+
+      const result = await rollupAware.getCostByModel('30d', 'tenant-1');
+
+      expect(result).toEqual([
+        expect.objectContaining({ model: 'gpt-4o', tokens: 300, share_pct: 100 }),
+      ]);
+      expect(daily.getModelRows).toHaveBeenCalledWith('tenant-1', '30d', {
+        agentScope: undefined,
+        excludePlayground: false,
+        excludeDirect: false,
+      });
+    });
   });
 
   describe('getRecentActivity', () => {
