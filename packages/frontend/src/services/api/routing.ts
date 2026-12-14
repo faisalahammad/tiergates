@@ -540,6 +540,7 @@ export interface CustomProviderModel {
   model_name: string;
   input_price_per_million_tokens?: number;
   output_price_per_million_tokens?: number;
+  cache_read_price_per_million_tokens?: number;
   context_window?: number;
   runtime_context_window?: number;
   price_estimated?: boolean;

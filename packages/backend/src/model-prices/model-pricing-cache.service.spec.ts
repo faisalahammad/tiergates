@@ -771,6 +771,7 @@ describe('ModelPricingCacheService', () => {
               model_name: 'gemini-3-flash',
               input_price_per_million_tokens: 2,
               output_price_per_million_tokens: 6,
+              cache_read_price_per_million_tokens: 0.2,
             },
           ],
         }),
@@ -783,6 +784,7 @@ describe('ModelPricingCacheService', () => {
       // Per-million input/output → per-token (divide by 1e6).
       expect(entry!.input_price_per_token).toBe(2 / 1_000_000);
       expect(entry!.output_price_per_token).toBe(6 / 1_000_000);
+      expect(entry!.cache_read_price_per_token).toBe(0.2 / 1_000_000);
       expect(entry!.provider).toBe('Custom');
       expect(entry!.source).toBe('custom');
     });

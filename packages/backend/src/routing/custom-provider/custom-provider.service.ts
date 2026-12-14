@@ -682,6 +682,15 @@ export class CustomProviderService {
       const outputPrice =
         model.output_price_per_million_tokens ??
         this.toPricePerMillion(priceSource?.outputPricePerToken);
+      // Never put a catalogue cache rate next to the user's own zero (local) or
+      // another provider's input price.
+      const useCatalogCacheRead =
+        inputWasFilled || (!!modelsDevMatch && !!model.input_price_per_million_tokens);
+      const cacheReadPrice =
+        model.cache_read_price_per_million_tokens ??
+        (useCatalogCacheRead
+          ? this.toPricePerMillion(priceSource?.cacheReadPricePerToken)
+          : undefined);
       const contextWindow =
         model.context_window ??
         priceSource?.contextWindow ??
@@ -696,6 +705,8 @@ export class CustomProviderService {
       };
       if (inputPrice !== undefined) enriched.input_price_per_million_tokens = inputPrice;
       if (outputPrice !== undefined) enriched.output_price_per_million_tokens = outputPrice;
+      if (cacheReadPrice !== undefined)
+        enriched.cache_read_price_per_million_tokens = cacheReadPrice;
       if (contextWindow !== undefined) enriched.context_window = contextWindow;
       if (model.runtime_context_window != null) {
         enriched.runtime_context_window = model.runtime_context_window;
