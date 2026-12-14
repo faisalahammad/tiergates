@@ -439,106 +439,104 @@ const Account: Component = () => {
   );
 
   return (
-    <div class="account-modal">
+    <div class="container--sm">
       <Title>Account Preferences - TierGates</Title>
       <Meta name="description" content="Manage your profile, workspace, and theme preferences." />
-      <div class="account-modal__inner">
-        <button class="btn btn--ghost btn--sm account-back-btn" onClick={() => navigate(-1)}>
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="16"
-            height="16"
-            fill="currentColor"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-          >
-            <path d="M14.71 7.29a.996.996 0 0 0-1.41 0l-4 4a.996.996 0 0 0 0 1.41l4 4c.2.2.45.29.71.29s.51-.1.71-.29a.996.996 0 0 0 0-1.41L11.43 12l3.29-3.29a.996.996 0 0 0 0-1.41Z" />
-          </svg>
-          Back
-        </button>
-        <div class="page-header">
-          <div>
-            <h1>Account Preferences</h1>
-            <span class="breadcrumb">Your profile, workspace details, and display preferences</span>
+      <button class="btn btn--ghost btn--sm account-back-btn" onClick={() => navigate(-1)}>
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="16"
+          height="16"
+          fill="currentColor"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <path d="M14.71 7.29a.996.996 0 0 0-1.41 0l-4 4a.996.996 0 0 0 0 1.41l4 4c.2.2.45.29.71.29s.51-.1.71-.29a.996.996 0 0 0 0-1.41L11.43 12l3.29-3.29a.996.996 0 0 0 0-1.41Z" />
+        </svg>
+        Back
+      </button>
+      <div class="page-header">
+        <div>
+          <h1>Account Preferences</h1>
+          <span class="breadcrumb">Your profile, workspace details, and display preferences</span>
+        </div>
+      </div>
+
+      <Show when={!focus()} fallback={focusLayout()}>
+        {/* Profile Information */}
+        <h2 class="settings-section__title">Profile information</h2>
+
+        <div class="settings-card">
+          <div class="settings-card__row">
+            <div class="settings-card__label">
+              <span class="settings-card__label-title">Display name</span>
+              <span class="settings-card__label-desc">Name shown throughout the dashboard.</span>
+            </div>
+            <div class="settings-card__control">
+              <input
+                class="settings-card__input"
+                type="text"
+                aria-label="Display name"
+                value={userName()}
+                readonly
+              />
+            </div>
+          </div>
+          <div class="settings-card__row">
+            <div class="settings-card__label">
+              <span class="settings-card__label-title">Email</span>
+              <span class="settings-card__label-desc">Used for account notifications.</span>
+            </div>
+            <div class="settings-card__control">
+              <input
+                class="settings-card__input"
+                type="email"
+                aria-label="Email"
+                value={userEmail()}
+                readonly
+              />
+            </div>
+          </div>
+          <div class="settings-card__footer">
+            <span style="font-size: var(--font-size-xs); color: hsl(var(--muted-foreground));">
+              Profile information is managed through your authentication provider.
+            </span>
           </div>
         </div>
 
-        <Show when={!focus()} fallback={focusLayout()}>
-          {/* Profile Information */}
-          <h2 class="settings-section__title">Profile information</h2>
+        {/* Security */}
+        <Show when={hasCredentialAccount()}>
+          <h2 class="settings-section__title">Security</h2>
 
-          <div class="settings-card">
-            <div class="settings-card__row">
-              <div class="settings-card__label">
-                <span class="settings-card__label-title">Display name</span>
-                <span class="settings-card__label-desc">Name shown throughout the dashboard.</span>
-              </div>
-              <div class="settings-card__control">
-                <input
-                  class="settings-card__input"
-                  type="text"
-                  aria-label="Display name"
-                  value={userName()}
-                  readonly
-                />
-              </div>
-            </div>
-            <div class="settings-card__row">
-              <div class="settings-card__label">
-                <span class="settings-card__label-title">Email</span>
-                <span class="settings-card__label-desc">Used for account notifications.</span>
-              </div>
-              <div class="settings-card__control">
-                <input
-                  class="settings-card__input"
-                  type="email"
-                  aria-label="Email"
-                  value={userEmail()}
-                  readonly
-                />
-              </div>
-            </div>
-            <div class="settings-card__footer">
-              <span style="font-size: var(--font-size-xs); color: hsl(var(--muted-foreground));">
-                Profile information is managed through your authentication provider.
-              </span>
-            </div>
-          </div>
-
-          {/* Security */}
-          <Show when={hasCredentialAccount()}>
-            <h2 class="settings-section__title">Security</h2>
-
-            {passwordForm()}
-          </Show>
-
-          {/* Workspace ID */}
-          <h2 class="settings-section__title">Workspace</h2>
-
-          <div class="settings-card">
-            <div class="settings-card__body">
-              <p class="settings-card__desc">
-                Your unique workspace identifier. You may need this for support requests or advanced
-                integrations.
-              </p>
-              <div class="settings-card__id-row">
-                <code class="settings-card__id-value">{userId()}</code>
-                {copyButton()}
-              </div>
-            </div>
-          </div>
-
-          {/* Appearance */}
-          <h2 class="settings-section__title">Appearance</h2>
-
-          <div class="settings-card">
-            <div class="settings-card__body">
-              <p class="settings-card__desc">Choose how TierGates looks for you.</p>
-              <div class="theme-picker">{themeButtons()}</div>
-            </div>
-          </div>
+          {passwordForm()}
         </Show>
-      </div>
+
+        {/* Workspace ID */}
+        <h2 class="settings-section__title">Workspace</h2>
+
+        <div class="settings-card">
+          <div class="settings-card__body">
+            <p class="settings-card__desc">
+              Your unique workspace identifier. You may need this for support requests or advanced
+              integrations.
+            </p>
+            <div class="settings-card__id-row">
+              <code class="settings-card__id-value">{userId()}</code>
+              {copyButton()}
+            </div>
+          </div>
+        </div>
+
+        {/* Appearance */}
+        <h2 class="settings-section__title">Appearance</h2>
+
+        <div class="settings-card">
+          <div class="settings-card__body">
+            <p class="settings-card__desc">Choose how TierGates looks for you.</p>
+            <div class="theme-picker">{themeButtons()}</div>
+          </div>
+        </div>
+      </Show>
       <Show when={pwOpen()}>
         <div
           class="modal-overlay"

@@ -96,10 +96,9 @@
 --z-toast: 8000
 --z-tooltip: 9999
 
-## Blocks (320 BEM blocks, 1679 classes)
+## Blocks (319 BEM blocks, 1677 classes)
 account-back-btn (agents.css): account-back-btn
 account-focus (agents.css): account-focus account-focus__avatar account-focus__body account-focus__columns account-focus__nav account-focus__stack account-focus__subtitle account-focus__toggle account-focus__who
-account-modal (agents.css): account-modal account-modal__inner
 account-password-dialog (agents.css): account-password-dialog account-password-dialog__header
 account-security-error (agents.css): account-security-error
 account-security-footer (agents.css): account-security-footer
