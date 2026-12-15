@@ -26,6 +26,7 @@ describe('buildFallbackModels', () => {
       new Map([
         ['minimax/minimax-m3.1-flash:free', { input: 0, output: 0, contextWindow: 512000 }],
         ['minimax/minimax-m3', { input: 0.000001, output: 0.000004 }],
+        ['minimax/minimax-m4', { input: 0.0000008, output: 0.0000031 }],
         ['minimax/minimax-m2.7', { input: 0.000001, output: 0.000002 }],
       ]),
     );
@@ -33,6 +34,7 @@ describe('buildFallbackModels', () => {
     expect(models.map((model) => model.id)).toEqual([
       'MiniMax-M3.1-Flash',
       'MiniMax-M3',
+      'MiniMax-M4',
       'minimax-m2.7',
     ]);
     expect(models[0]).toMatchObject({ inputPricePerToken: null, outputPricePerToken: null });
@@ -418,6 +420,7 @@ describe('buildSubscriptionFallbackModels', () => {
   it('preserves curated model casing', () => {
     expect(buildSubscriptionFallbackModels('minimax').map((model) => model.id)).toEqual([
       'MiniMax-M3.1-Flash',
+      'MiniMax-M4',
       'MiniMax-M3',
     ]);
   });

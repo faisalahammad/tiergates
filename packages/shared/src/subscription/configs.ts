@@ -107,11 +107,11 @@ export const SUBSCRIPTION_PROVIDER_CONFIGS: Readonly<
     supportsSubscription: true as const,
     subscriptionLabel: 'MiniMax Coding Plan',
     subscriptionAuthMode: 'device_code' as const,
-    knownModels: Object.freeze(['MiniMax-M3.1-Flash', 'MiniMax-M3']),
+    knownModels: Object.freeze(['MiniMax-M3.1-Flash', 'MiniMax-M4', 'MiniMax-M3']),
     subscriptionCapabilities: Object.freeze({
       // The 1M window of MiniMax-M3 (MSA); this is only the cap.
       maxContextWindow: 1000000,
-      modelContextWindows: Object.freeze({ 'MiniMax-M3.1-Flash': 1000000 }),
+      modelContextWindows: Object.freeze({ 'MiniMax-M3.1-Flash': 1000000, 'MiniMax-M4': 1000000 }),
       supportsPromptCaching: true,
       supportsBatching: false,
     }),
