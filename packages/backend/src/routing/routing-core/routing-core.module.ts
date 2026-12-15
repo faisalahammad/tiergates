@@ -23,9 +23,9 @@ import { ResolveAgentService } from './resolve-agent.service';
 import { SpecificityService } from './specificity.service';
 import { SpecificityPenaltyService } from './specificity-penalty.service';
 import { AgentModelParamsService } from './agent-model-params.service';
-import { ProviderParamSpecService } from './provider-param-spec.service';
 import { KeyRotationService } from './key-rotation.service';
 import { KeyRotationAdminService } from './key-rotation-admin.service';
+import { ProviderParamSpecModule } from './provider-param-spec.module';
 
 @Module({
   imports: [
@@ -42,6 +42,7 @@ import { KeyRotationAdminService } from './key-rotation-admin.service';
     ]),
     ModelPricesModule,
     ModelDiscoveryModule,
+    ProviderParamSpecModule,
   ],
   providers: [
     ProviderService,
@@ -55,7 +56,6 @@ import { KeyRotationAdminService } from './key-rotation-admin.service';
     SpecificityService,
     SpecificityPenaltyService,
     AgentModelParamsService,
-    ProviderParamSpecService,
     KeyRotationService,
     KeyRotationAdminService,
   ],
@@ -71,9 +71,9 @@ import { KeyRotationAdminService } from './key-rotation-admin.service';
     SpecificityService,
     SpecificityPenaltyService,
     AgentModelParamsService,
-    ProviderParamSpecService,
     KeyRotationService,
     KeyRotationAdminService,
+    ProviderParamSpecModule,
   ],
 })
 export class RoutingCoreModule {}
