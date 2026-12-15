@@ -589,6 +589,8 @@ describe('getSubscriptionCapabilities', () => {
       supportsBatching: false,
     });
     expect(caps?.modelContextWindows?.['k3']).toBe(1048576);
+    expect(caps?.modelContextWindows?.['k3.1-pro']).toBe(1048576);
+    expect(caps?.modelContextWindows?.['k3.1-pro-highspeed']).toBe(1048576);
     expect(caps?.modelContextWindows?.['k3-256k']).toBe(262144);
   });
 

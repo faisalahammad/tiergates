@@ -38,6 +38,8 @@ describe('inferProviderFromModel', () => {
     ['moonshot-v1', 'moonshot'],
     ['k3', 'moonshot'],
     ['k3-256k', 'moonshot'],
+    ['k3.1-pro', 'moonshot'],
+    ['k3.1-pro-highspeed', 'moonshot'],
     ['kimi-for-coding', 'moonshot'],
     ['kimi-for-coding-highspeed', 'moonshot'],
     ['MiniMax-M2.5', 'minimax'],

@@ -175,6 +175,7 @@ export const SUBSCRIPTION_PROVIDER_CONFIGS: Readonly<
       maxContextWindow: 262144,
       modelContextWindows: Object.freeze({
         'k3.1-pro': 1048576,
+        'k3.1-pro-highspeed': 1048576,
         k3: 1048576,
         // Explicit entry: context-window resolution prefix-matches, so without
         // this k3-256k would inherit the 1M window of its k3 sibling.
