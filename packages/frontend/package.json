@@ -14,7 +14,7 @@
   "dependencies": {
     "@solidjs/meta": "^0.29.4",
     "@solidjs/router": "^0.16.2",
-    "better-auth": "1.7.27",
+    "better-auth": "1.7.30",
     "dompurify": "^3.5.0",
     "highlight.js": "^11.12.0",
     "manifest-shared": "*",
