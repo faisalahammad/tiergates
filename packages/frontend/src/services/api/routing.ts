@@ -173,6 +173,14 @@ export function setConnectionModels(connectionId: string, allowlist: string[] | 
   );
 }
 
+/** Enable one connection on every agent of the workspace (inactive agents and the Playground too). */
+export function enableConnectionForAllKeys(connectionId: string) {
+  return fetchMutate<{ ok: boolean }>(
+    `/providers/connections/${encodeURIComponent(connectionId)}/enable-all-agents`,
+    { method: 'POST' },
+  );
+}
+
 export function reorderProviderKeys(
   agentName: string,
   provider: string,

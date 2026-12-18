@@ -5,6 +5,7 @@ import { parseArgs, requirePositional, requireYes } from '../args';
 import { readCredential } from '../secrets';
 import { PROVIDER_CATALOG } from '../provider-catalog.gen';
 import { subscriptionConnect, supportsSubscription } from './oauth-connect';
+import { subscriptionConnectForAllAgents } from './subscription-all-agents';
 
 /**
  * Lists what the CLI can connect — no auth, no network. Aliases stay internal
@@ -131,10 +132,10 @@ function providerFromArgs(args: ReturnType<typeof parseArgs>): string {
 }
 
 /**
- * Connecting a provider is tenant-wide (the backend enables it for every
- * agent), but the API path is agent-scoped for model discovery. Any agent
- * yields the same result, so when --agent is omitted the CLI picks one and
- * says which it used.
+ * The agent a provider command runs through. The API path is agent-scoped for
+ * model discovery; when --agent is omitted the CLI picks one and says which it
+ * used. For `provider connect` the agent also decides access: a new connection
+ * is enabled on --agent only, or on every agent when --agent is omitted.
  */
 export async function resolveDiscoveryAgent(
   io: CliIo,
@@ -361,12 +362,23 @@ export async function providerConnect(io: CliIo, argv: string[]): Promise<void> 
     maxPositionals: 1,
   });
   const provider = providerFromArgs(args);
+  // Without --agent the connect is tenant-level: enable the connection on
+  // every agent. With --agent, only that agent gets it.
+  if (args.strings['agent'] !== undefined && !args.strings['agent'].trim()) {
+    throw new CliError(
+      'invalid_flag',
+      '--agent needs an agent name',
+      'Omit --agent to enable the connection on every agent',
+    );
+  }
+  const allAgents = args.strings['agent'] === undefined;
   const agent = await resolveDiscoveryAgent(io, args);
   const authType = resolveAuthType(args, provider);
 
   if (authType === 'subscription') {
     const { client } = clientFromFlags(io, args);
-    await subscriptionConnect(io, client, provider, agent, args.strings['region']);
+    const connect = allAgents ? subscriptionConnectForAllAgents : subscriptionConnect;
+    await connect(io, client, provider, agent, args.strings['region']);
     return;
   }
 
@@ -389,13 +401,14 @@ export async function providerConnect(io: CliIo, argv: string[]): Promise<void> 
       ...(authType ? { authType } : {}),
       ...(args.strings['label'] ? { label: args.strings['label'] } : {}),
       ...(args.strings['region'] ? { region: args.strings['region'] } : {}),
+      ...(allAgents ? { enableForAllAgents: true } : {}),
     },
   });
   printJson(
     io,
     typeof result === 'object' && result !== null
-      ? { agent, ...(result as Record<string, unknown>) }
-      : { agent, result },
+      ? { agent, all_agents: allAgents, ...(result as Record<string, unknown>) }
+      : { agent, all_agents: allAgents, result },
   );
 }
 

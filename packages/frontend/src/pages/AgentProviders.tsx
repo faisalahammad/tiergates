@@ -144,8 +144,9 @@ const AgentProviders: Component = () => {
   return (
     <div>
       <p style="color: hsl(var(--muted-foreground)); font-size: var(--font-size-sm); margin-bottom: 16px;">
-        Enable the global provider connections this harness may use. A provider can't be turned off
-        while its models are assigned to this harness's routing. Update routing first to remove it.
+        Enable the global provider connections this harness may use. A connection added from this harness's
+        routing is on for this harness and the Playground only. A provider can't be turned off while its
+        models are assigned to this harness's routing. Update routing first to remove it.
       </p>
 
       <Show when={connections().length > 0} fallback={<NoConnectionsPrompt />}>
