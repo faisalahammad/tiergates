@@ -189,6 +189,7 @@ interface InfronModelEntry extends OpenAIModelEntry {
   input_modalities?: unknown;
   output_modalities?: unknown;
   supports_function_calling?: boolean;
+  supports_streaming?: boolean;
   supported_endpoint_types?: unknown;
   providers?: unknown;
 }
@@ -338,6 +339,8 @@ function parseInfron(body: unknown, provider: string): DiscoveredModel[] {
     // The catalogue also lists media, embedding and Responses-only models.
     if (typeof entry.id !== 'string' || entry.id.length === 0) return [];
     if (entry.category_type !== 'LLM' || entry.deprecated === true) return [];
+    // Streaming support is decided per provider, so a model that cannot stream is left out.
+    if (entry.supports_streaming === false) return [];
     const endpoints = entry.supported_endpoint_types;
     if (!Array.isArray(endpoints) || !endpoints.includes('openai')) return [];
 

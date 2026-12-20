@@ -1741,6 +1741,33 @@ describe('ProxyMessageRecorder', () => {
       expect(getByModelMock).not.toHaveBeenCalled();
     });
 
+    it.each([
+      [2 / 1_000_000, 4 / 1_000_000, 0.006],
+      [0, 0, 0],
+    ])('prices Infron from the connection list (%d, %d)', async (input, output, cost) => {
+      getProvidersMock.mockResolvedValue([
+        {
+          id: 'infron-connection',
+          provider: 'infron',
+          cached_models: [
+            { id: 'openai/gpt-x', inputPricePerToken: input, outputPricePerToken: output },
+          ],
+        },
+      ]);
+
+      await recorder.recordSuccessMessage(
+        ctx,
+        'openai/gpt-x',
+        'default',
+        'default',
+        { prompt_tokens: 1000, completion_tokens: 1000 },
+        { provider: 'infron', authType: 'api_key', tenantProviderId: 'infron-connection' },
+      );
+
+      expect(insertMock.mock.calls[0][0].cost_usd).toBeCloseTo(cost, 10);
+      expect(getByModelMock).not.toHaveBeenCalled();
+    });
+
     it('switches Copilot pricing only above the long-context prompt threshold', async () => {
       getProvidersMock.mockResolvedValue([
         {

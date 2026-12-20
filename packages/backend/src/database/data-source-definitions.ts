@@ -65,6 +65,7 @@ import { AddInstanceTimeFormat1803500000000 } from './migrations/1803500000000-A
 import { AddInstanceProxyLimits1803600000000 } from './migrations/1803600000000-AddInstanceProxyLimits';
 import { AddProviderModelAllowlist1803700000000 } from './migrations/1803700000000-AddProviderModelAllowlist';
 import { AddModelUsageDaily1803800000000 } from './migrations/1803800000000-AddModelUsageDaily';
+import { ReleaseInfronCustomAlias1803900000000 } from './migrations/1803900000000-ReleaseInfronCustomAlias';
 import { AddKeyFailoverIndex1803300000000 } from './migrations/1803300000000-AddKeyFailoverIndex';
 import { InitialSchema1771464895790 } from './migrations/1771464895790-InitialSchema';
 import { HashApiKeys1771500000000 } from './migrations/1771500000000-HashApiKeys';
@@ -370,4 +371,5 @@ export const migrations = [
   AddInstanceProxyLimits1803600000000,
   AddProviderModelAllowlist1803700000000,
   AddModelUsageDaily1803800000000,
+  ReleaseInfronCustomAlias1803900000000,
 ];
