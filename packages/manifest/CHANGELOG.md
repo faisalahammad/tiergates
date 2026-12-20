@@ -1,5 +1,23 @@
 # tiergate
 
+## 1.5.0
+
+### Minor Changes
+
+- 69f97b6: Add Infron as a usage-based (API key) provider with live model discovery, prices, and OpenAI-compatible routing.
+
+  A custom provider that used the alias `infron`, `infron-ai` or `onerouter` loses that alias on upgrade and publishes its `custom:<id>/<model>` ids again.
+
+- 9ea30a8: Subscription connections now also offer the plan models listed on modelparams.dev, with their context window and input types, so a new plan model no longer waits for a TierGates release. The built-in lists still apply; retired, deprecated and blocked models are left out.
+
+### Patch Changes
+
+- 4d56865: Use the 1M context window for the Kimi Coding Plan model `k3.1-pro-highspeed`.
+- fd68ba6: A new provider connection is now enabled only on the harness it was connected for, plus the Playground, instead of on every harness. Adding app B's provider key no longer gives app A's routes access to it. Pass `enableForAllAgents: true` to `POST /api/v1/routing/:agentName/providers` (or `all_agents: true` to the `manifest_provider_connect` MCP tool) to enable it on every harness. Connections made from the workspace Providers page, from the Playground, with `mnfst provider connect` without `--agent`, and custom provider definitions still go to every harness. Existing access is unchanged.
+- c5f82f4: Ollama Cloud now receives `reasoning_effort` (set by the caller or as a routing model parameter) instead of having it stripped, so thinking models like Beam can be told to reason less.
+- 0ce2d90: Patch the Docker image's vulnerabilities: move the runtime to the latest distroless Node 24 build (Node 24.24.0, glibc 2.41-12+deb13u6, OpenSSL 3.5.10) and upgrade minimatch to 11.0.13.
+- cbc7be9: Copy buttons now work on a self-hosted install opened over plain HTTP, and a repeated toast no longer stacks.
+
 ## 1.4.0
 
 ### Minor Changes
