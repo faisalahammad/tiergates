@@ -90,3 +90,16 @@ describe('effectiveRoutesForResponseMode', () => {
     });
   });
 });
+
+describe('Infron stream routes', () => {
+  const route = (model: string) => ({ provider: 'infron', authType: 'api_key' as const, model });
+
+  it('rejects an explicit route to a model that cannot stream', () => {
+    expect(() =>
+      assertStreamableResponseMode('stream', 'tier', route('anthropic/claude-opus-4.6'), null),
+    ).toThrow('stream-capable');
+    expect(() =>
+      assertStreamableResponseMode('stream', 'tier', route('openai/gpt-x'), null),
+    ).not.toThrow();
+  });
+});

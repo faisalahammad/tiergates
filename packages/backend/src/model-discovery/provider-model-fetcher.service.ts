@@ -339,8 +339,6 @@ function parseInfron(body: unknown, provider: string): DiscoveredModel[] {
     // The catalogue also lists media, embedding and Responses-only models.
     if (typeof entry.id !== 'string' || entry.id.length === 0) return [];
     if (entry.category_type !== 'LLM' || entry.deprecated === true) return [];
-    // Streaming support is decided per provider, so a model that cannot stream is left out.
-    if (entry.supports_streaming === false) return [];
     const endpoints = entry.supported_endpoint_types;
     if (!Array.isArray(endpoints) || !endpoints.includes('openai')) return [];
 
@@ -352,7 +350,7 @@ function parseInfron(body: unknown, provider: string): DiscoveredModel[] {
     const tools = entry.supports_function_calling === true;
     const capabilities: ModelCapability[] = [
       ...new Set<ModelCapability>([...(inputModalities ?? []), ...(outputModalities ?? [])]),
-      'stream',
+      ...(entry.supports_streaming === false ? [] : (['stream'] as const)),
       ...(tools ? (['tools'] as const) : []),
     ];
 

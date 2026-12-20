@@ -10,6 +10,17 @@ type RawModalities = { input?: string[]; output?: string[] } | undefined;
 
 const DEFAULT_MODALITIES: readonly ModelModality[] = ['text'];
 
+// shortcut: copied from Infron's `supports_streaming: false` entries, because
+// the route guard only has provider and model id. Store it per route if the list grows.
+const INFRON_NON_STREAMING_MODELS = new Set([
+  'anthropic/claude-haiku-4.5',
+  'anthropic/claude-opus-4.5',
+  'anthropic/claude-opus-4.6',
+  'google/gemini-3-flash-preview',
+  'openai/gpt-5-chat',
+  'z-ai/glm-5',
+]);
+
 const STREAMING_ENDPOINT_PROVIDERS = new Set([
   'anthropic',
   'byteplus',
@@ -177,6 +188,7 @@ export function modelSupportsStreaming(providerId: string, modelId: string): boo
   if (provider.startsWith('custom:')) return true;
   if (!STREAMING_ENDPOINT_PROVIDERS.has(provider)) return false;
   if (provider === 'openai' && isOpenAiNonStreamingModel(modelId)) return false;
+  if (provider === 'infron' && INFRON_NON_STREAMING_MODELS.has(modelId.toLowerCase())) return false;
   return true;
 }
 

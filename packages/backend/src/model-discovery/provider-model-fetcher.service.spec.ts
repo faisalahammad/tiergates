@@ -125,12 +125,14 @@ describe('ProviderModelFetcherService', () => {
       await expect(service.fetch('infron', 'sk-test')).resolves.toEqual([]);
     });
 
-    it('leaves out models that cannot stream', async () => {
+    it('does not mark a model that cannot stream as streaming', async () => {
       fetchSpy.mockResolvedValue(
         new Response(JSON.stringify({ data: [{ ...chat, supports_streaming: false }] })),
       );
 
-      await expect(service.fetch('infron', 'sk-test')).resolves.toEqual([]);
+      const [model] = await service.fetch('infron', 'sk-test');
+
+      expect(model.capabilities).not.toContain('stream');
     });
 
     it('leaves prices unknown without a standard-tier provider', async () => {
