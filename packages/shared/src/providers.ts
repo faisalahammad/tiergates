@@ -209,6 +209,18 @@ export const SHARED_PROVIDERS: readonly SharedProviderEntry[] = [
     keyPlaceholder: 'hf_...',
   },
   {
+    id: 'infron',
+    displayName: 'Infron',
+    aliases: ['infron-ai', 'infron ai', 'onerouter'],
+    openRouterPrefixes: [],
+    requiresApiKey: true,
+    localOnly: false,
+    color: '#6366F1',
+    keyPrefix: '',
+    minKeyLength: 20,
+    keyPlaceholder: 'sk-...',
+  },
+  {
     id: 'kilo',
     displayName: 'Kilo',
     aliases: ['kilocode', 'kilo-code'],

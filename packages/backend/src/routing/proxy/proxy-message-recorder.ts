@@ -478,7 +478,7 @@ export class ProxyMessageRecorder implements OnModuleDestroy {
     return PROVIDER_BY_ID_OR_ALIAS.get(provider.toLowerCase())?.id === 'copilot';
   }
 
-  private async copilotTokenPricing(
+  private async connectionTokenPricing(
     ctx: IngestionContext,
     tenantProviderId: string | null | undefined,
     model: string,
@@ -520,7 +520,13 @@ export class ProxyMessageRecorder implements OnModuleDestroy {
       validPrice(longContext.outputPricePerToken) &&
       (longContext.inputPricePerToken > 0 || longContext.outputPricePerToken > 0);
     const effective = useLongContext ? longContext : cached;
-    if (effective.inputPricePerToken === 0 && effective.outputPricePerToken === 0) {
+    // Copilot reports zero when it has no price; for other connections zero means free.
+    const isCopilotModel = connection?.provider?.toLowerCase() === 'copilot';
+    if (
+      isCopilotModel &&
+      effective.inputPricePerToken === 0 &&
+      effective.outputPricePerToken === 0
+    ) {
       return undefined;
     }
 
@@ -546,9 +552,10 @@ export class ProxyMessageRecorder implements OnModuleDestroy {
     at?: Date,
   ): Promise<number | null> {
     const isCopilot = this.isCopilotSubscription(provider, authType);
-    const copilotPricing =
-      isCopilot && usage
-        ? await this.copilotTokenPricing(ctx, tenantProviderId, model, usage.prompt_tokens)
+    const connectionPricing =
+      // Infron prices differ per seller, so only the connection's own list is right.
+      (isCopilot || provider?.toLowerCase() === 'infron') && usage
+        ? await this.connectionTokenPricing(ctx, tenantProviderId, model, usage.prompt_tokens)
         : undefined;
 
     return computeTokenCost({
@@ -560,11 +567,11 @@ export class ProxyMessageRecorder implements OnModuleDestroy {
       // Priced on the raw keys: a custom provider's rates are stored under
       // `custom:<uuid>/<model>`, which is exactly what canonicalization strips.
       pricing:
-        copilotPricing ??
+        connectionPricing ??
         (!isCopilot && usage ? this.pricingCache.getByModel(model, provider) : undefined),
-      isSubscription: authType === 'subscription' && !copilotPricing,
+      isSubscription: authType === 'subscription' && !connectionPricing,
       isLocalProvider: isLocalOnlyProvider(canonicalProvider ?? provider ?? ''),
-      perRequestCostUsd: copilotPricing
+      perRequestCostUsd: connectionPricing
         ? null
         : await this.perRequestSubscriptionCost(provider, authType, model),
       // Copilot's usage.cost is a premium-request multiplier, not USD.
