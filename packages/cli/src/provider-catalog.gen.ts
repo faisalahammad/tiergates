@@ -73,6 +73,12 @@ export const PROVIDER_CATALOG: readonly ProviderCatalogEntry[] = [
     authTypes: ['api_key'],
   },
   {
+    id: 'infron',
+    displayName: 'Infron',
+    aliases: ['infron-ai', 'infron ai', 'onerouter'],
+    authTypes: ['api_key'],
+  },
+  {
     id: 'kilo',
     displayName: 'Kilo',
     aliases: ['kilocode', 'kilo-code'],

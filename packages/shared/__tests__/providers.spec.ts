@@ -180,6 +180,17 @@ describe('SHARED_PROVIDER_BY_ID', () => {
     expect(huggingface!.keyPlaceholder).toBe('hf_...');
   });
 
+  it('infron exposes API-key provider metadata', () => {
+    const infron = SHARED_PROVIDER_BY_ID.get('infron');
+    expect(infron).toMatchObject({
+      displayName: 'Infron',
+      openRouterPrefixes: [],
+      requiresApiKey: true,
+      localOnly: false,
+    });
+    expect(SHARED_PROVIDER_BY_ID_OR_ALIAS.get('onerouter')?.id).toBe('infron');
+  });
+
   it('commandcode has no openRouter prefixes (native Provider API /models is authoritative)', () => {
     const commandcode = SHARED_PROVIDER_BY_ID.get('commandcode');
     expect(commandcode).toBeDefined();

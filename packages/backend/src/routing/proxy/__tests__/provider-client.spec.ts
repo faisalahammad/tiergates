@@ -4788,6 +4788,21 @@ describe('ProviderClient', () => {
       expect(sentBody.model).toBe('nvidia/nemotron-3-super-120b-a12b');
     });
 
+    it('preserves Infron vendor-prefixed model names', async () => {
+      mockFetch.mockResolvedValue(new Response('{}', { status: 200 }));
+
+      await client.forward({
+        provider: 'infron',
+        apiKey: 'sk-test',
+        model: 'z-ai/glm-5.3-flash-abliterated:free',
+        body,
+        stream: false,
+      });
+
+      const sentBody = JSON.parse(mockFetch.mock.calls[0][1].body);
+      expect(sentBody.model).toBe('z-ai/glm-5.3-flash-abliterated:free');
+    });
+
     it('preserves Hugging Face model names and routing suffixes', async () => {
       mockFetch.mockResolvedValue(new Response('{}', { status: 200 }));
 

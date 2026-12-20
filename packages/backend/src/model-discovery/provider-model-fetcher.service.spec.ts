@@ -29,6 +29,7 @@ describe('ProviderModelFetcherService', () => {
       'fireworks',
       'groq',
       'huggingface',
+      'infron',
       'kilo',
       'mistral',
       'mistral-subscription',
@@ -56,6 +57,105 @@ describe('ProviderModelFetcherService', () => {
     for (const id of expected) {
       expect(PROVIDER_CONFIGS[id]).toBeDefined();
     }
+  });
+
+  describe('infron provider', () => {
+    const chat = {
+      id: 'openai/gpt-x',
+      display_name: 'OpenAI: GPT-X',
+      category_type: 'LLM',
+      context_length: 200000,
+      supported_endpoint_types: ['openai'],
+      input_modalities: ['text', 'image', 'file'],
+      output_modalities: ['text'],
+      supports_function_calling: true,
+      providers: [
+        { service_tier: 'flex', prompt_price: 0.5, completion_price: 1 },
+        { service_tier: 'standard', prompt_price: 3, completion_price: 6 },
+        {
+          service_tier: 'standard',
+          prompt_price: 2,
+          completion_price: 4,
+          cache_read_price: 0.2,
+          cache_write_price: 2.5,
+        },
+      ],
+    };
+
+    it('prices chat models from the cheapest standard-tier provider', async () => {
+      fetchSpy.mockResolvedValue({ ok: true, json: async () => ({ data: [chat] }) });
+
+      const result = await service.fetch('infron', 'sk-test');
+
+      expect(fetchSpy).toHaveBeenCalledWith(
+        'https://llm.onerouter.pro/v1/models',
+        expect.objectContaining({ headers: { Authorization: 'Bearer sk-test' } }),
+      );
+      expect(result).toEqual([
+        expect.objectContaining({
+          id: 'openai/gpt-x',
+          displayName: 'OpenAI: GPT-X',
+          provider: 'infron',
+          contextWindow: 200000,
+          inputPricePerToken: 2 / 1_000_000,
+          outputPricePerToken: 4 / 1_000_000,
+          cacheReadPricePerToken: 0.2 / 1_000_000,
+          cacheWritePricePerToken: 2.5 / 1_000_000,
+          capabilityCode: true,
+          capabilities: ['text', 'image', 'stream', 'tools'],
+        }),
+      ]);
+    });
+
+    it('skips media, deprecated, Responses-only and malformed entries', async () => {
+      fetchSpy.mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          data: [
+            null,
+            { ...chat, id: '' },
+            { ...chat, category_type: 'Text to Image' },
+            { ...chat, deprecated: true },
+            { ...chat, supported_endpoint_types: ['openai-response'] },
+            { ...chat, supported_endpoint_types: undefined },
+          ],
+        }),
+      });
+
+      await expect(service.fetch('infron', 'sk-test')).resolves.toEqual([]);
+    });
+
+    it('leaves prices unknown without a standard-tier provider', async () => {
+      fetchSpy.mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          data: [
+            {
+              id: 'vendor/bare',
+              category_type: 'LLM',
+              supported_endpoint_types: ['openai'],
+            },
+          ],
+        }),
+      });
+
+      const [model] = await service.fetch('infron', 'sk-test');
+
+      expect(model).toMatchObject({
+        displayName: 'vendor/bare',
+        contextWindow: 128000,
+        inputPricePerToken: null,
+        outputPricePerToken: null,
+        capabilityCode: false,
+        capabilities: ['stream'],
+      });
+    });
+
+    it('returns nothing for a body without a model list', async () => {
+      fetchSpy.mockResolvedValue({ ok: true, json: async () => ({}) });
+
+      await expect(service.fetch('infron', 'sk-test')).resolves.toEqual([]);
+    });
   });
 
   describe('huggingface provider', () => {

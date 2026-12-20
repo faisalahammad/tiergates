@@ -1164,3 +1164,10 @@ describe('buildProviderDef', () => {
     );
   });
 });
+
+describe('infron provider', () => {
+  it('is an API-key provider that links to its key page', () => {
+    expect(getProvider('infron')!.name).toBe('Infron');
+    expect(getRoutingProviderApiKeyUrl('infron')).toBe('https://infron.ai/dashboard/apiKeys');
+  });
+});

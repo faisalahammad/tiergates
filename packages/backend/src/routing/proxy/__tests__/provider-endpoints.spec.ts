@@ -373,6 +373,18 @@ describe('PROVIDER_ENDPOINTS', () => {
     expect(endpoint.streamUsageReporting).toBe('openai_stream_options');
   });
 
+  it('infron uses its OpenAI-compatible endpoint', () => {
+    const endpoint = PROVIDER_ENDPOINTS['infron'];
+    expect(endpoint.baseUrl).toBe('https://llm.onerouter.pro');
+    expect(endpoint.buildPath('z-ai/glm-5.3')).toBe('/v1/chat/completions');
+    expect(endpoint.buildHeaders('sk-test')).toEqual({
+      Authorization: 'Bearer sk-test',
+      'Content-Type': 'application/json',
+    });
+    expect(endpoint.streamUsageReporting).toBe('openai_stream_options');
+    expect(resolveEndpointKey('infron-ai')).toBe('infron');
+  });
+
   it('meta uses the Model API OpenAI-compatible chat endpoint', () => {
     const endpoint = PROVIDER_ENDPOINTS['meta'];
     expect(endpoint.baseUrl).toBe('https://api.meta.ai');

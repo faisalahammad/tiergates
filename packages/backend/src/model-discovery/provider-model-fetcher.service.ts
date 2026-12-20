@@ -58,6 +58,7 @@ const QWEN_TOKEN_PLAN_CONTEXT_WINDOW = 991000;
 const KILO_GATEWAY_BASE = 'https://api.kilo.ai/api/gateway';
 const FIREWORKS_MODELS_URL = 'https://api.fireworks.ai/v1/accounts/fireworks/models';
 const HUGGING_FACE_MODELS_URL = 'https://router.huggingface.co/v1/models';
+const INFRON_MODELS_URL = 'https://llm.onerouter.pro/v1/models';
 const FIREWORKS_MODELS_PAGE_SIZE = 200;
 const FIREWORKS_MODELS_MAX_PAGES = 20;
 // Gemini's models.list defaults to 50 entries per page; 1000 is the maximum.
@@ -172,6 +173,26 @@ interface CommandCodeModelEntry extends OpenAIModelEntry {
   context_length?: number;
 }
 
+interface InfronProviderEntry {
+  service_tier?: string;
+  prompt_price?: number;
+  completion_price?: number;
+  cache_read_price?: number;
+  cache_write_price?: number;
+}
+
+interface InfronModelEntry extends OpenAIModelEntry {
+  display_name?: string;
+  category_type?: string;
+  context_length?: number;
+  deprecated?: boolean;
+  input_modalities?: unknown;
+  output_modalities?: unknown;
+  supports_function_calling?: boolean;
+  supported_endpoint_types?: unknown;
+  providers?: unknown;
+}
+
 interface HuggingFaceProviderEntry {
   status?: string;
   context_length?: number;
@@ -284,6 +305,66 @@ function parseHuggingFace(body: unknown, provider: string): DiscoveredModel[] {
         outputPricePerToken: perMillionToPerToken(fastest.pricing?.output),
         capabilityReasoning: false,
         capabilityCode: fastest.supports_tools === true,
+        capabilities,
+        ...(inputModalities ? { inputModalities } : {}),
+        ...(outputModalities ? { outputModalities } : {}),
+        qualityScore: 3,
+      },
+    ];
+  });
+}
+
+/**
+ * Infron serves a request with the `standard` service tier unless the caller asks
+ * for another one, so flex and priority rates are never the right estimate. It
+ * load-balances across providers, so the cheapest standard one is the price.
+ */
+function cheapestStandardInfronProvider(value: unknown): InfronProviderEntry | undefined {
+  if (!Array.isArray(value)) return undefined;
+  return value
+    .filter(
+      (p): p is InfronProviderEntry =>
+        p?.service_tier === 'standard' && typeof p.prompt_price === 'number',
+    )
+    .sort((a, b) => a.prompt_price! - b.prompt_price!)[0];
+}
+
+function parseInfron(body: unknown, provider: string): DiscoveredModel[] {
+  const data = (body as { data?: unknown[] })?.data;
+  if (!Array.isArray(data)) return [];
+
+  return data.flatMap((raw): DiscoveredModel[] => {
+    const entry = (raw ?? {}) as InfronModelEntry;
+    // The catalogue also lists media, embedding and Responses-only models.
+    if (typeof entry.id !== 'string' || entry.id.length === 0) return [];
+    if (entry.category_type !== 'LLM' || entry.deprecated === true) return [];
+    const endpoints = entry.supported_endpoint_types;
+    if (!Array.isArray(endpoints) || !endpoints.includes('openai')) return [];
+
+    const price = cheapestStandardInfronProvider(entry.providers);
+    const cacheRead = perMillionToPerToken(price?.cache_read_price);
+    const cacheWrite = perMillionToPerToken(price?.cache_write_price);
+    const inputModalities = parseModalities(entry.input_modalities);
+    const outputModalities = parseModalities(entry.output_modalities);
+    const tools = entry.supports_function_calling === true;
+    const capabilities: ModelCapability[] = [
+      ...new Set<ModelCapability>([...(inputModalities ?? []), ...(outputModalities ?? [])]),
+      'stream',
+      ...(tools ? (['tools'] as const) : []),
+    ];
+
+    return [
+      {
+        id: entry.id,
+        displayName: entry.display_name || entry.id,
+        provider,
+        contextWindow: entry.context_length || DEFAULT_CONTEXT_WINDOW,
+        inputPricePerToken: perMillionToPerToken(price?.prompt_price),
+        outputPricePerToken: perMillionToPerToken(price?.completion_price),
+        ...(cacheRead !== null ? { cacheReadPricePerToken: cacheRead } : {}),
+        ...(cacheWrite !== null ? { cacheWritePricePerToken: cacheWrite } : {}),
+        capabilityReasoning: false,
+        capabilityCode: tools,
         capabilities,
         ...(inputModalities ? { inputModalities } : {}),
         ...(outputModalities ? { outputModalities } : {}),
@@ -947,6 +1028,11 @@ export const PROVIDER_CONFIGS: Record<string, FetcherConfig> = {
     endpoint: HUGGING_FACE_MODELS_URL,
     buildHeaders: bearerHeaders,
     parse: parseHuggingFace,
+  },
+  infron: {
+    endpoint: INFRON_MODELS_URL,
+    buildHeaders: bearerHeaders,
+    parse: parseInfron,
   },
   fireworks: {
     endpoint: FIREWORKS_MODELS_URL,
