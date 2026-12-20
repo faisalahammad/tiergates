@@ -18,6 +18,7 @@ const FOCUS_SECTIONS = [
   { id: 'appearance', label: 'Appearance' },
   { id: 'dashboard', label: 'Dashboard' },
 ];
+import { copyText } from '../services/clipboard.js';
 
 const Account: Component = () => {
   const navigate = useNavigate();
@@ -103,9 +104,13 @@ const Account: Component = () => {
   };
 
   const copyId = () => {
-    navigator.clipboard.writeText(userId());
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    copyText(userId()).then(
+      () => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      },
+      () => toast.error('Copy failed. Select the ID and copy it manually'),
+    );
   };
 
   const copyButton = () => (

@@ -375,7 +375,7 @@ describe('getSubscriptionKnownModels', () => {
   });
 
   it('returns only the current minimax models', () => {
-    expect(getSubscriptionKnownModels('minimax')).toEqual(['MiniMax-M3.1-Flash', 'MiniMax-M3']);
+    expect(getSubscriptionKnownModels('minimax')).toEqual(['MiniMax-M3.1-Flash', 'MiniMax-M4', 'MiniMax-M3']);
   });
 
   it('returns the fixed model id for Mistral Vibe', () => {
@@ -589,6 +589,8 @@ describe('getSubscriptionCapabilities', () => {
       supportsBatching: false,
     });
     expect(caps?.modelContextWindows?.['k3']).toBe(1048576);
+    expect(caps?.modelContextWindows?.['k3.1-pro']).toBe(1048576);
+    expect(caps?.modelContextWindows?.['k3.1-pro-highspeed']).toBe(1048576);
     expect(caps?.modelContextWindows?.['k3-256k']).toBe(262144);
   });
 
