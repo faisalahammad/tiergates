@@ -3194,7 +3194,7 @@ describe('ModelDiscoveryService', () => {
 
       const result = supplementWithKnownModels(raw, 'minimax');
 
-      expect(result.map((m) => m.id)).toEqual(['MiniMax-M3', 'MiniMax-M3.1-Flash']);
+      expect(result.map((m) => m.id)).toEqual(['MiniMax-M3', 'MiniMax-M3.1-Flash', 'MiniMax-M4']);
     });
 
     it('should supplement Z.ai known models without duplicating discovered ones', () => {
