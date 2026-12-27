@@ -1,5 +1,24 @@
 # tiergate
 
+## 1.5.1
+
+### Patch Changes
+
+- af9c621: Send `CommandCode-Session-Id` for CommandCode proxy and playground requests.
+- a20f9f9: Keep the thinking trace for Anthropic Messages clients routed to Ollama or OpenRouter reasoning models, which return it as `reasoning` instead of `reasoning_content`
+- 5f3fb70: Keep the status and error type of Anthropic streaming errors (such as `overloaded_error` or `rate_limit_error`) instead of reporting them as a generic 502 `api_error`
+- 7c8a7f6: Harden a few edge cases: login redirects only accept same-origin paths, Playground history only links to a run the key owns, and custom provider URLs treat more IPv6 private ranges as private.
+- ae21e72: Bedrock discovery now lists the Runtime inference profiles for Claude Opus 5.6, Claude Sonnet 5.6 and GLM 5.4, and routes GLM 5.4 to Bedrock Runtime.
+- ae29fe6: Bedrock discovery now lists the `us.` and `global.` Runtime inference profiles of Amazon Ergo 1.0. Chat Completions and Anthropic Messages requests to them stay on Runtime Chat Completions, function tools included, and TierGates never sends them `reasoning_effort: "none"`, which Ergo rejects. On Bedrock Runtime models that reject `none`, a Chat Completions caller's `reasoning_effort: "none"` is now dropped so the model uses its default effort.
+- 14c5ba7: Send `content: null` instead of an empty string on assistant tool-call turns to Amazon Bedrock GPT cross-Region inference profiles on Runtime Chat Completions. With the empty string, GPT-6.1 Terra could answer with an empty completion.
+- f6e374c: Recover Claude requests that Anthropic or Bedrock rejects with "The block is bound to a different conversation" after the system prompt, tools or history changed: TierGates resends the request once without the outdated thinking blocks, and keeps doing so for that conversation
+- b38aafc: Keep hosted tools such as web search on the Responses API for custom OpenAI-compatible providers when they are required or the only tools available. Warn when optional hosted tools are omitted to keep function calls working on Chat Completions.
+- 65f9404: Run the fallback chain when a provider answers a Chat Completions request with HTTP 200 but no output and no prompt tokens, or with an error inside the 200 body. A deliberate empty reply still passes through.
+- c83dcaf: Log retention now deletes only recorded request and response bodies. Requests, success rate, recovered and failed counts are kept, and so are error messages. Before going back to 1.5.0 or older, set Log retention to "Keep forever": those versions still delete the requests.
+- 47780bb: Accept OLLAMA_HOST as host:port, with a trailing slash or a /v1 suffix
+- 467cfad: Keep function tools non-strict when a Chat Completions request that omits `strict` is routed to a Responses API model.
+- e32bd2a: Send images returned by tools on `/v1/responses` as images instead of base64 text when routing to a Chat Completions-based provider
+
 ## 1.5.0
 
 ### Minor Changes
