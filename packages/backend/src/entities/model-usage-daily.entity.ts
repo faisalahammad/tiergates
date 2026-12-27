@@ -1,6 +1,6 @@
 import { Column, Entity, PrimaryColumn } from 'typeorm';
 
-/** Per-model daily usage. Outlives the raw rows that log retention deletes. */
+/** Per-model daily usage, summed from Provider Attempts by the rollup worker. */
 @Entity('model_usage_daily')
 export class ModelUsageDaily {
   @PrimaryColumn('varchar')

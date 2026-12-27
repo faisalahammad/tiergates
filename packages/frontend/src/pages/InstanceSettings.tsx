@@ -98,7 +98,7 @@ const InstanceSettings: Component = () => {
     });
   };
 
-  /** The new, shorter retention window when saving would delete requests. */
+  /** The new, shorter retention window when saving would delete recorded logs. */
   const shorterRetention = () => {
     const next = changes().logRetentionDays;
     if (next === undefined || next === null) return null;
@@ -183,12 +183,12 @@ const InstanceSettings: Component = () => {
             <div class="settings-card__row">
               <div class="settings-card__label">
                 <label class="settings-card__label-title" for="log-retention-select">
-                  Keep requests for
+                  Keep request logs for
                 </label>
                 <span class="settings-card__label-desc">
-                  Requests, their provider attempts and their logs older than this are deleted every
-                  night at 3 AM server time. Deleted requests cannot be recovered, and charts only
-                  show the days that are kept.
+                  Recorded request and response bodies older than this are deleted every night at 2
+                  AM server time and cannot be recovered. The requests, their error messages, stats
+                  and charts are kept.
                 </span>
               </div>
               <div class="settings-card__control settings-card__control--end">
@@ -328,8 +328,8 @@ const InstanceSettings: Component = () => {
           <Show when={shorterRetention()}>
             {(days) => (
               <p class="settings-warning" role="alert">
-                Saving will delete requests older than {retentionLabel(days())} in the next nightly
-                cleanup. This cannot be undone.
+                Saving will delete recorded request and response bodies older than{' '}
+                {retentionLabel(days())} in the next nightly cleanup. This cannot be undone.
               </p>
             )}
           </Show>

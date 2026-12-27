@@ -37,7 +37,7 @@ export class InstallMetadata {
   @Column('boolean', { default: true })
   signup_enabled!: boolean;
 
-  /** Days to keep Requests and Provider Attempts; null keeps them forever. */
+  /** Days to keep recorded request and response bodies; null sets no window. */
   @Column('integer', { nullable: true })
   log_retention_days!: number | null;
 

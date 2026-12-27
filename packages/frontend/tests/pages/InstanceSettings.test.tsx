@@ -132,7 +132,9 @@ describe('InstanceSettings', () => {
     expect(queryByRole('alert')).toBeNull();
 
     choose(select, '7');
-    expect(queryByRole('alert')!.textContent).toContain('older than 7 days');
+    expect(queryByRole('alert')!.textContent).toContain(
+      'delete recorded request and response bodies older than 7 days',
+    );
     choose(select, '90');
     expect(queryByRole('alert')).toBeNull();
     choose(select, 'forever');
