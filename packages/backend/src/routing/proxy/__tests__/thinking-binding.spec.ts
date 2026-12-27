@@ -124,7 +124,7 @@ describe('thinking block binding recovery', () => {
     });
   });
 
-  it('covers thinking that Manifest replays for a Chat Completions caller', async () => {
+  it('covers thinking that TierGates replays for a Chat Completions caller', async () => {
     mockFetch.mockResolvedValueOnce(errorResponse(BINDING_MESSAGE));
 
     const result = await client.forward({

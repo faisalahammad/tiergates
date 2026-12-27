@@ -97,7 +97,7 @@ const ANTHROPIC_HOST = 'api.anthropic.com';
  * and would otherwise keep losing the caller's flags. Gating on the host also
  * keeps the Anthropic-compatible third parties out — Bedrock, BytePlus,
  * CommandCode, MiniMax, Kimi and OpenCode Go speak the Messages shape but are
- * never sent the caller's flags. The one flag they can get is Manifest's own,
+ * never sent the caller's flags. The one flag they can get is TierGates' own,
  * next to a `thinking.block_binding` body field (see `thinking-binding.ts`).
  */
 export function isAnthropicHost(baseUrl: string): boolean {

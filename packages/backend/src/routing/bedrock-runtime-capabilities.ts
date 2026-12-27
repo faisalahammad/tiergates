@@ -29,7 +29,7 @@ export interface BedrockRuntimeCapabilities {
    */
   rejectsReasoningNone?: true;
   /**
-   * Chat Completions `reasoning_effort` values a non-GPT model accepts. Manifest
+   * Chat Completions `reasoning_effort` values a non-GPT model accepts. TierGates
    * forwards the caller's effort when it is listed and drops it otherwise, so the
    * model falls back to its default instead of answering 400.
    */

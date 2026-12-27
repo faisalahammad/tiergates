@@ -248,7 +248,7 @@ describe('qualifyChatCompletionResponse', () => {
 });
 
 describe('noOutputErrorMessage', () => {
-  it('returns the Manifest message for a no-output error body', () => {
+  it('returns the TierGates message for a no-output error body', () => {
     const raw = JSON.stringify({ error: { code: NO_OUTPUT_ERROR_CODE, message: 'anything' } });
 
     expect(noOutputErrorMessage(raw)).toBe(NO_OUTPUT_ERROR_MESSAGE);

@@ -1,7 +1,7 @@
 import { HttpStatus } from '@nestjs/common';
 import type { ProviderAttemptRef } from './proxy-types';
 
-/** Manifest-authored code for a 200 reply that carries no answer at all. */
+/** TierGates-authored code for a 200 reply that carries no answer at all. */
 export const NO_OUTPUT_ERROR_CODE = 'no_output';
 export const NO_OUTPUT_ERROR_MESSAGE =
   'Upstream provider returned HTTP 200 with no output and no prompt tokens';
@@ -112,7 +112,7 @@ export async function qualifyChatCompletionResponse(
   });
 }
 
-/** The Manifest-authored no-output message, safe to show even for a 5xx. */
+/** The TierGates-authored no-output message, safe to show even for a 5xx. */
 export function noOutputErrorMessage(rawBody: string): string | null {
   try {
     const parsed = JSON.parse(rawBody) as unknown;
