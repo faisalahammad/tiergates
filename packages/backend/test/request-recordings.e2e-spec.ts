@@ -314,7 +314,13 @@ describe(`Provider Attempt recording E2E (${expectedBackend})`, () => {
 
   it('self-hosted retention removes the object before clearing its attempt pointer and preserves the parent Request', async () => {
     await backdateJsonRecording();
-    const retention = retentionService('selfhosted');
+    // Only the Instance settings window is set, not REQUEST_RECORDING_RETENTION_DAYS.
+    await dataSource.query(
+      `INSERT INTO install_metadata (id, install_id, log_retention_days)
+       VALUES ('singleton', 'recording-e2e-install', 1)
+       ON CONFLICT (id) DO UPDATE SET log_retention_days = 1`,
+    );
+    const retention = retentionService('selfhosted', null);
 
     await expect(retention.deleteExpiredRecordings()).resolves.toBe(1);
 
@@ -328,6 +334,10 @@ describe(`Provider Attempt recording E2E (${expectedBackend})`, () => {
       jsonRecording.request_id,
     ]);
     expect(parent).toHaveLength(1);
+    const attempt = await dataSource.query(`SELECT id FROM agent_messages WHERE id = $1`, [
+      jsonRecording.attempt_id,
+    ]);
+    expect(attempt).toHaveLength(1);
   });
 });
 
@@ -346,14 +356,17 @@ async function backdateJsonRecording(): Promise<void> {
 }
 
 /** Builds the retention job as a one-day window would in the given deployment mode. */
-function retentionService(mode: 'cloud' | 'selfhosted'): RequestRecordingRetentionService {
+function retentionService(
+  mode: 'cloud' | 'selfhosted',
+  envDays: number | null = 1,
+): RequestRecordingRetentionService {
   const previousMode = process.env['MANIFEST_MODE'];
   process.env['MANIFEST_MODE'] = mode;
   try {
     return new RequestRecordingRetentionService(
       dataSource,
       {
-        get: (key: string) => (key === 'app.requestRecordingRetentionDays' ? 1 : undefined),
+        get: (key: string) => (key === 'app.requestRecordingRetentionDays' ? envDays : undefined),
       } as ConfigService,
       storage,
     );

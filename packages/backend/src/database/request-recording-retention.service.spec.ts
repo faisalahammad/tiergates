@@ -21,6 +21,7 @@ describe('RequestRecordingRetentionService', () => {
     storage_key: 'request-recordings/v1/attempt-1.json.gz',
   };
   let warn: jest.SpyInstance;
+  let settingDays: number | null;
 
   const build = () =>
     new RequestRecordingRetentionService(
@@ -35,10 +36,12 @@ describe('RequestRecordingRetentionService', () => {
     warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
     mockedIsSelfHosted.mockReturnValue(true);
     get.mockReturnValue(30);
+    settingDays = null;
     connect.mockResolvedValue(undefined);
     release.mockResolvedValue(undefined);
     storage.delete.mockResolvedValue(undefined);
     query.mockImplementation(async (sql: string) => {
+      if (sql.includes('FROM install_metadata')) return [{ log_retention_days: settingDays }];
       if (sql.includes('pg_try_advisory_lock')) return [{ acquired: true }];
       if (sql.includes('FROM agent_messages')) return [expired];
       if (sql.includes('UPDATE agent_messages')) return [[{ id: 'attempt-1' }], 1];
@@ -78,8 +81,30 @@ describe('RequestRecordingRetentionService', () => {
 
     await expect(service.deleteExpiredRecordings()).resolves.toBe(0);
 
-    expect(createQueryRunner).not.toHaveBeenCalled();
+    expect(query).toHaveBeenCalledTimes(1);
     expect(storage.delete).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [null, 7, 7],
+    [30, 7, 7],
+    [7, 30, 7],
+  ])('uses the shorter window: env %p, Instance settings %p', async (env, setting, expected) => {
+    get.mockReturnValue(env);
+    settingDays = setting;
+
+    await expect(build().deleteExpiredRecordings()).resolves.toBe(1);
+
+    const select = query.mock.calls.find(([sql]) => String(sql).includes('FROM agent_messages'));
+    expect(select![1]).toEqual([expected]);
+  });
+
+  it('never deletes Request or Provider Attempt rows', async () => {
+    settingDays = 1;
+
+    await build().deleteExpiredRecordings();
+
+    expect(query.mock.calls.some(([sql]) => /DELETE\s+FROM/i.test(String(sql)))).toBe(false);
   });
 
   it('deletes self-hosted recordings past the operator window, object before pointer', async () => {
@@ -126,7 +151,7 @@ describe('RequestRecordingRetentionService', () => {
   });
 
   it('does no work when another replica owns the advisory lock', async () => {
-    query.mockResolvedValueOnce([{ acquired: false }]);
+    query.mockResolvedValueOnce([]).mockResolvedValueOnce([{ acquired: false }]);
 
     await expect(build().deleteExpiredRecordings()).resolves.toBe(0);
 
