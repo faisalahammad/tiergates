@@ -1,6 +1,6 @@
 /**
- * How many days a self-hosted install keeps TierGates Requests and Provider
- * Attempts. `null` (the default) keeps them forever.
+ * How many days a self-hosted install keeps recorded request and response
+ * bodies. `null` (the default) sets no window. Request rows are always kept.
  */
 export const LOG_RETENTION_DAY_OPTIONS = [1, 7, 15, 30, 60, 90] as const;
 

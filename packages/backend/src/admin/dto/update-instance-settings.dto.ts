@@ -13,7 +13,7 @@ export class UpdateInstanceSettingsDto {
   @IsBoolean()
   signupEnabled?: boolean;
 
-  /** One of LOG_RETENTION_DAY_OPTIONS, or null to keep logs forever. */
+  /** One of LOG_RETENTION_DAY_OPTIONS, or null for no window. */
   @IsOptional()
   @IsIn([...LOG_RETENTION_DAY_OPTIONS])
   logRetentionDays?: number | null;

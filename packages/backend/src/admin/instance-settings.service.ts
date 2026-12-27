@@ -8,7 +8,7 @@ import { ProxyLimits, proxyLimitDefaults } from '../routing/proxy/proxy-rate-lim
 
 export interface InstanceSettings {
   signupEnabled: boolean;
-  /** Days to keep Requests and Provider Attempts; null keeps them forever. */
+  /** Days to keep recorded request and response bodies; null sets no window. */
   logRetentionDays: number | null;
   timeFormat: TimeFormat;
   /** Saved gateway limits (M203, M201, M202); null uses `proxyLimitDefaults`. */

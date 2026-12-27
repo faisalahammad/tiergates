@@ -4,7 +4,7 @@ import { fetchJson, fetchMutate } from './core.js';
 /** Mirrors `InstanceSettings` in `packages/backend/src/admin/instance-settings.service.ts`. */
 export interface InstanceSettings {
   signupEnabled: boolean;
-  /** Days to keep Requests and their logs; null keeps them forever. */
+  /** Days to keep recorded request and response bodies; null sets no window. */
   logRetentionDays: number | null;
   timeFormat: TimeFormat;
   /** Saved gateway limits; null uses `proxyLimitDefaults`. */

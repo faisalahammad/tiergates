@@ -187,8 +187,8 @@ const InstanceSettings: Component = () => {
                 </label>
                 <span class="settings-card__label-desc">
                   Recorded request and response bodies older than this are deleted every night at 2
-                  AM server time and cannot be recovered. The requests, their stats and the charts
-                  are kept.
+                  AM server time and cannot be recovered. The requests, their error messages, stats
+                  and charts are kept.
                 </span>
               </div>
               <div class="settings-card__control settings-card__control--end">
